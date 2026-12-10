@@ -21,5 +21,6 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`vested-drops.md`](vested-drops.md): the Vested Drops protocol (campaigns, claims into ContractsLibrary vesting, fees). Source of truth for the validators.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
   generated project. Replace it with your own protocol's spec.
