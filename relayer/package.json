@@ -1,0 +1,24 @@
+{
+  "name": "cardano-vested-drops-relayer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Read-only relayer for cardano-vested-drops: serves campaign allocations and fresh claim proofs",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@meshsdk/core": "2.0.1",
+    "cardano-vested-drops-off-chain": "file:../off-chain",
+    "hono": "5.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "2.1.9"
+  }
+}
