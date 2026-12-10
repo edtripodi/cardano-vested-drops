@@ -1,5 +1,10 @@
 import { Link, useParams } from 'react-router'
-import { shorten } from '../shared/format'
+import { CampaignDetail } from '../features/campaigns/CampaignDetail'
+import { CampaignList } from '../features/campaigns/CampaignList'
+import { AllocationSection } from '../features/campaigns/AllocationSection'
+import { useCampaign, useCampaigns } from '../features/campaigns/queries'
+import { ApiError } from '../shared/api/client'
+import { ErrorNotice, Loading } from '../shared/ui/Notice'
 
 export const POLICY_ID = /^[0-9a-f]{56}$/
 
@@ -16,25 +21,58 @@ export function NotFoundPage() {
 }
 
 export function ListPage() {
+  const campaigns = useCampaigns()
   return (
-    <>
-      <h1>Vested drops</h1>
-      <p className="lead">
-        Token campaigns that pay out over time. Check if you have an allocation, then claim it into a vesting position you control.
-      </p>
-    </>
+    <div className="stack">
+      <div>
+        <h1>Vested drops</h1>
+        <p className="lead">
+          Token campaigns that pay out over time. Check if you have an allocation, then claim it into a vesting position you control.
+        </p>
+      </div>
+      {campaigns.isPending && <Loading label="Loading campaigns…" lines={2} />}
+      {campaigns.isError && <ErrorNotice title="Could not load campaigns" error={campaigns.error} onRetry={() => void campaigns.refetch()} />}
+      {campaigns.data && <CampaignList campaigns={campaigns.data} />}
+    </div>
+  )
+}
+
+function CampaignView({ policyId }: { policyId: string }) {
+  const campaign = useCampaign(policyId)
+  if (campaign.isPending) return <Loading label="Loading campaign…" lines={3} />
+  if (campaign.isError) {
+    if (campaign.error instanceof ApiError && campaign.error.code === 'CAMPAIGN_NOT_FOUND') {
+      return (
+        <div className="stack">
+          <h1>Campaign not found</h1>
+          <p className="lead">No campaign has this ID.</p>
+          <p>
+            <Link className="btn secondary" to="/">
+              Back to campaigns
+            </Link>
+          </p>
+        </div>
+      )
+    }
+    return (
+      <div className="stack">
+        <ErrorNotice title="Could not load this campaign" error={campaign.error} onRetry={() => void campaign.refetch()} />
+        <p>
+          <Link to="/">Back to campaigns</Link>
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className="split">
+      <CampaignDetail campaign={campaign.data} nowMs={Date.now()} />
+      <AllocationSection campaign={campaign.data} />
+    </div>
   )
 }
 
 export function DetailPage() {
   const { policyId = '' } = useParams()
   if (!POLICY_ID.test(policyId)) return <NotFoundPage />
-  return (
-    <>
-      <h1>Campaign</h1>
-      <p className="mono muted" title={policyId}>
-        {shorten(policyId, 10, 6)}
-      </p>
-    </>
-  )
+  return <CampaignView policyId={policyId} />
 }

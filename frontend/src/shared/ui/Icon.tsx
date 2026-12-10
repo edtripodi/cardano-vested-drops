@@ -8,6 +8,8 @@ const PATHS = {
   wallet: { w: 2, d: ['M3 7a2 2 0 0 1 2-2h13v4', 'M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2z'], circle: [16, 14.5, 1] },
   user: { w: 2, d: ['M4 21a8 8 0 0 1 16 0'], circle: [12, 8, 4] },
   list: { w: 2, d: ['M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'] },
+  clock: { w: 2, d: ['M12 7v5l3 2'], circle: [12, 12, 9] },
+  box: { w: 2, d: ['M3 7l9-4 9 4v10l-9 4-9-4z', 'M3 7l9 4 9-4M12 11v10'] },
   spin: { w: 3, d: ['M12 3a9 9 0 1 0 9 9'] },
 } as const
 

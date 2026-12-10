@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WalletAdapter } from '../features/wallet/adapter'
+import { fakeApi } from '../test/fake-api'
 import { App } from './App'
 
 const ADDR = 'addr_test1qp2fh9xqmd9hxs3y8w9m4jjsq2ssjqp83dqsqnx4w5n5m7h24nga'
@@ -27,7 +28,7 @@ function setup(route = '/', names?: string[]) {
   const user = userEvent.setup()
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App adapter={wallet.adapter} />
+      <App adapter={wallet.adapter} api={fakeApi()} />
     </MemoryRouter>,
   )
   const avatar = () => screen.getByRole('button', { name: /account menu/i })
@@ -52,11 +53,11 @@ describe('App: shell and routes', () => {
 
   it.each([
     ['/', /vested drops/i],
-    [`/c/${POLICY}`, /campaign/i],
-    [`/c/${POLICY}/claim`, /campaign/i],
-  ])('%s renders its page', (route, heading) => {
+    [`/c/${POLICY}`, /VDROP drop/],
+    [`/c/${POLICY}/claim`, /VDROP drop/],
+  ])('%s renders its page', async (route, heading) => {
     setup(route)
-    expect(within(screen.getByRole('main')).getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+    expect(await within(screen.getByRole('main')).findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
   })
 
   it('an unknown route is a 404 with a way back', () => {
@@ -108,7 +109,7 @@ describe('App: wallet flow', () => {
     const adapter: WalletAdapter = { detect: () => [...names], connect: () => new Promise(() => {}) }
     render(
       <MemoryRouter>
-        <App adapter={adapter} />
+        <App adapter={adapter} api={fakeApi()} />
       </MemoryRouter>,
     )
     expect(screen.getByRole('button', { name: /no wallet found/i })).toBeInTheDocument()

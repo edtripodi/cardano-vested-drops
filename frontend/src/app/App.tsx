@@ -1,7 +1,12 @@
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
+import { ConnectRequestContext } from '../features/wallet/connect-request'
 import type { WalletAdapter } from '../features/wallet/adapter'
 import { WalletProvider, useWallet } from '../features/wallet/WalletProvider'
+import { ApiProvider } from '../shared/api/ApiProvider'
+import type { Api } from '../shared/api/client'
+import { createQueryClient } from '../shared/api/query-client'
 import { walletLabel } from '../shared/format'
 import { DetailPage, ListPage, NotFoundPage } from '../pages/pages'
 import { AccountMenu } from './AccountMenu'
@@ -52,12 +57,14 @@ function Shell() {
         </div>
       </header>
       <main id="main" tabIndex={-1}>
+        <ConnectRequestContext value={(name) => setQuestion({ kind: 'connect', name })}>
         <Routes>
           <Route path="/" element={<ListPage />} />
           <Route path="/c/:policyId" element={<DetailPage />} />
           <Route path="/c/:policyId/claim" element={<DetailPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </ConnectRequestContext>
       </main>
       <footer>
         <div className="foot-in">
@@ -101,11 +108,16 @@ function Shell() {
   )
 }
 
-/** The whole app below a router; the wallet adapter is injected so tests (and the E2E) can supply their own. */
-export function App({ adapter }: { adapter: WalletAdapter }) {
+/** The whole app below a router; the wallet adapter and the API are injected so tests (and the E2E) can supply their own. */
+export function App({ adapter, api, queryClient }: { adapter: WalletAdapter; api: Api; queryClient?: QueryClient }) {
+  const [client] = useState(() => queryClient ?? createQueryClient())
   return (
-    <WalletProvider adapter={adapter}>
-      <Shell />
-    </WalletProvider>
+    <QueryClientProvider client={client}>
+      <ApiProvider api={api}>
+        <WalletProvider adapter={adapter}>
+          <Shell />
+        </WalletProvider>
+      </ApiProvider>
+    </QueryClientProvider>
   )
 }
