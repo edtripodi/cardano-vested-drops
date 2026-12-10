@@ -33,6 +33,18 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Claim app ---
+# One command for the demo: the relayer (127.0.0.1:8787, needs relayer/.env) and the
+# frontend (http://localhost:5173, which proxies /v1 to it). Ctrl-C stops both.
+# Long-running, so it is not part of build/test/clean.
+frontend:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    setsid just -f relayer/Justfile dev &
+    relayer=$!
+    trap 'kill -- -"$relayer" 2>/dev/null || true' EXIT INT TERM
+    just -f frontend/Justfile dev
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'

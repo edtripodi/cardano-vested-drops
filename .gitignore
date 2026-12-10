@@ -36,3 +36,5 @@ devnet/yaci-cli.history
 
 # Internal notes (not published)
 docs/
+# The frontend's own settings. Only .env.example is versioned.
+frontend/.env

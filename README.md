@@ -108,7 +108,9 @@ The validator went through two internal reviews, and every defence has a negativ
 
 Done: spec, validator and tests, MeshJS bindings, end-to-end tests on devnet, preprod deployment with a demo campaign and a batched claim, and the relayer (below).
 
-Not done yet: claim frontend (`just frontend`) with `.env.example`, profitability pitch PDF.
+Started: the claim frontend (`frontend/`, run with `just frontend`) has its shell, wallet connection and API client; the campaign screens and the claim flow are not done yet.
+
+Not done yet: end-to-end test of the claim in a browser, profitability pitch PDF.
 
 ## Relayer
 
