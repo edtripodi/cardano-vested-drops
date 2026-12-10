@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "TREE_OUT_OF_SYNC",
+    "message": "The relayer's tree does not match the campaign on chain. Try again shortly."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "policyId": "705bbde148b1b8373e0145cf8726040acaaf73ae2f17dd6ba7c55292",
+  "beneficiary": "key:2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db",
+  "bundle": [
+    {
+      "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+      "name": "5644524f50",
+      "total": "1000"
+    }
+  ],
+  "claimed": true
+}

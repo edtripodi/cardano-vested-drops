@@ -1,0 +1,177 @@
+# Relayer API — Specification
+
+> Status: Draft · Version: `v1` · This document defines the HTTP contract between the **relayer** and any client, in particular the claim frontend. The relayer and the frontend are correct insofar as they match this document and the fixtures in [`api-fixtures/`](api-fixtures/), not insofar as they match each other.
+
+## 1. Purpose and trust
+
+The relayer is a read-only service. It keeps the allocation tree of each campaign, serves the proofs a claim needs, and forwards read requests to the chain provider so that the provider's key never reaches a browser.
+
+- It **never signs** and holds no wallet. The claimer builds the transaction, signs it with their own wallet and submits it through that wallet.
+- It is **not trusted**. Everything it returns that matters for a claim can be checked by the client (§6), and the validator enforces the rest on-chain: a wrong proof, address or amount makes the transaction fail, never move funds elsewhere.
+- Anyone can claim without it: the proofs it serves are computable from the leaf list the sponsor publishes.
+
+## 2. Conventions
+
+| Topic | Rule |
+|---|---|
+| Base path | `/v1`. A breaking change gets a new prefix. |
+| Format | JSON, UTF-8, `Content-Type: application/json`. All endpoints are `GET`. |
+| Amounts | Decimal **strings** (`"2000000"`), never JSON numbers. Lovelace and token quantities alike. |
+| Bytes | Lowercase **hex** strings, no `0x`. Hashes, policy IDs, asset names (empty string allowed), CBOR. |
+| Times | Integers, **milliseconds** since the POSIX epoch (UTC). Durations in milliseconds. |
+| Counts and indexes | JSON integers. |
+| Credentials | `key:<56 hex>` or `script:<56 hex>`. |
+| Addresses | Bech32, preprod (`addr_test1…`). |
+| Errors | Status code plus `{ "error": { "code": "…", "message": "…" } }`. `code` is a stable upper-case identifier; `message` is human-readable and generic (no URLs, keys, stack traces or provider details). |
+| Unknown fields | Clients ignore unknown fields; the relayer never removes or changes the meaning of a field within `v1`. |
+
+## 3. Types
+
+```
+OutRef      { txHash: hex, outputIndex: int }
+Asset       { policy: hex, name: hex, total: amount }          // a native asset, never ada
+Balance     { lovelace: amount, assets: Asset[] }
+Utxo        { input: OutRef,
+              output: { address, amount: { unit, quantity: amount }[],
+                        plutusData?: hex /* inline datum, CBOR */, scriptHash?: hex } }
+                                                               // the shape Mesh providers return
+Deps        { vestingScriptHash: hex, settingsPolicy: hex, settingsTokenName: hex,
+              maxCreationFee: amount, maxClaimFee: amount }    // validator parameters other than the ref
+CampaignRef { tokenName: hex, seed: OutRef }
+Status      "open" | "closed" | "swept" | "out-of-sync"
+ProofStep   { type: "branch", skip: int, neighbors: hex }
+            | { type: "fork", skip: int, neighbor: { nibble: int, prefix: hex, root: hex } }
+            | { type: "leaf", skip: int, neighbor: { key: hex, value: hex } }
+```
+
+`unit` in `Utxo.output.amount` is `"lovelace"` or `policy ‖ name` in hex. `ProofStep` is the JSON the MPF library produces.
+
+`Datum` is the campaign datum of [`vested-drops.md`](vested-drops.md) §3.2, decoded:
+
+```
+Datum { root: hex, authority: Credential, durationMs: int, graceMs: int, claimDeadlineMs: int,
+        maxRangeWidthMs: int, reserve: amount, allocated: Asset[], leaves: int, maxClaimsPerTx: int }
+```
+
+`Settings` carries the fee floors read from the ContractsLibrary Settings UTxO and the fee address:
+`{ creationFee: amount, claimFee: amount, feeAddress: address }`.
+
+`Summary` is what lists show:
+
+```
+Summary { policyId: hex, address, status: Status, claimDeadlineMs: int,
+          leavesTotal: int, leavesClaimed: int, balance: Balance }
+```
+
+### Campaign status
+
+Computed by the relayer from the chain and its clock; exactly one value.
+
+| `status` | Meaning |
+|---|---|
+| `open` | Before `claimDeadlineMs`, and the campaign UTxO exists. Claims are accepted. |
+| `closed` | The deadline passed and the campaign UTxO still exists (not swept yet). |
+| `swept` | The thread token was burned and the remainder returned to the authority. |
+| `out-of-sync` | The campaign root on-chain does not match the relayer's tree. No proofs are served (§5). |
+
+## 4. Endpoints
+
+### `GET /v1/health`
+
+`{ status: "ok" | "degraded", network: "preprod", tipSlot: int, nowMs: int }`. `degraded` when the provider is unreachable. Fixture: `health.json`.
+
+### `GET /v1/campaigns`
+
+`{ campaigns: Summary[] }`, in no guaranteed order. Fixture: `campaigns.json`.
+
+### `GET /v1/campaigns/{policyId}`
+
+Summary plus everything a client needs to recompute the scripts and show the campaign:
+
+```
+Summary & { ref: CampaignRef, deps: Deps, datum: Datum, settings: Settings,
+            vestingAddress: address, scriptRef: OutRef | null }
+```
+
+`datum` is absent from the response when `status` is `swept`. Fixture: `campaign.json`. Errors: `CAMPAIGN_NOT_FOUND` (404).
+
+### `GET /v1/campaigns/{policyId}/allocations/{credential}`
+
+The allocation of one beneficiary: `{ policyId, beneficiary: Credential, bundle: Asset[], claimed: bool }`. There is deliberately no endpoint that lists all leaves. Fixtures: `allocation.json`, `allocation-claimed.json`. Errors: `CAMPAIGN_NOT_FOUND`, `ALLOCATION_NOT_FOUND` (404), `BAD_REQUEST` (400, malformed credential).
+
+### `GET /v1/campaigns/{policyId}/claim-plan?beneficiary={credential}[&beneficiary=…]`
+
+One to `maxClaimsPerTx` (12) beneficiaries, each at most once. Returns a **single atomic snapshot** of everything `CampaignContract.claim` needs, so the proofs and the UTxO they were computed against cannot disagree:
+
+```
+{ policyId, address, ref: CampaignRef, deps: Deps,
+  root: hex,              // the root in `utxo`'s datum; proofs are valid against it
+  nextRoot: hex,          // the root after all `items` are claimed
+  utxo: Utxo, datum: Datum,
+  settings: Settings & { utxo: Utxo },
+  scriptUtxo: Utxo | null,   // the reference script output, if the campaign has one
+  items: { beneficiary: Credential, bundle: Asset[], proof: ProofStep[] }[] }
+```
+
+`items` follow the order of the request and are **sequential**: the proof of item *k* is valid against the root left by items *0 … k-1* (the on-chain validator folds the claims in order). Fixture: `claim-plan.json`.
+
+Errors: `CAMPAIGN_NOT_FOUND` (404), `ALLOCATION_NOT_FOUND` (404), `ALLOCATION_ALREADY_CLAIMED` (409), `CAMPAIGN_NOT_OPEN` (409, status is not `open`), `TREE_OUT_OF_SYNC` (503), `BAD_REQUEST` (400: none, repeated or more than 12 beneficiaries, malformed credential).
+
+### `GET /v1/chain/{path}`
+
+A read-only proxy to the chain provider's Blockfrost-compatible API, so a browser can use Mesh's provider without holding a key. Only `GET`, only the paths of the allowlist below; anything else answers `ROUTE_NOT_ALLOWED` (403). Responses are the provider's, unchanged. Upstream failures answer `UPSTREAM_UNAVAILABLE` (502) without revealing the provider URL.
+
+Initial allowlist (to be confirmed by measurement when the claim is built end to end):
+`addresses/{address}/utxos`, `txs/{hash}`, `txs/{hash}/utxos`, `epochs/latest/parameters`, `epochs/{n}/parameters`, `blocks/latest`, `blocks/{hash}`, `assets/{unit}`, `assets/{unit}/addresses`, `accounts/{stake}`.
+
+Transactions are **not** submitted through the relayer: the claimer's wallet submits them.
+
+## 5. Errors
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `BAD_REQUEST` | Malformed path or query. |
+| 403 | `ROUTE_NOT_ALLOWED` | `/v1/chain` path outside the allowlist. |
+| 404 | `NOT_FOUND` | Unknown route. |
+| 404 | `CAMPAIGN_NOT_FOUND` | Unknown policy ID. |
+| 404 | `ALLOCATION_NOT_FOUND` | The credential is not a leaf of the campaign. |
+| 409 | `ALLOCATION_ALREADY_CLAIMED` | The leaf was already claimed. |
+| 409 | `CAMPAIGN_NOT_OPEN` | A claim plan was requested for a campaign that is not `open`. |
+| 429 | `RATE_LIMITED` | Too many requests from one client. |
+| 502 | `UPSTREAM_UNAVAILABLE` | The chain provider failed. |
+| 503 | `TREE_OUT_OF_SYNC` | The relayer's tree does not match the campaign on-chain. The relayer never serves a proof it cannot tie to the chain; a retry after a short wait usually resolves it. |
+
+Fixtures: `error-not-found.json`, `error-out-of-sync.json`.
+
+## 6. What a client must check
+
+A client treats the relayer as an untrusted source and, before asking the user to sign:
+
+1. Recomputes the policy ID and address from `ref` and `deps` with the campaign blueprint, and requires them to equal `policyId`, `address` and `utxo.output.address`, and the thread token (`policyId ‖ ref.tokenName`) to be in `utxo.output.amount`.
+2. Requires `datum.root` to equal `root`, and the datum encoded in `utxo.output.plutusData` to carry the same root.
+3. Parses every response against a schema (types and conventions of §2 and §3) and rejects anything that does not fit.
+4. Never shows a claim as confirmed until the transaction is seen on the chain.
+
+Item 1 makes a relayer that lies about the campaign detectable; the validator makes one that lies about proofs or amounts harmless.
+
+## 7. Operational rules
+
+- No endpoint writes state, signs, or accepts a secret. The provider key lives only in the relayer's environment.
+- Rate limiting per client address on every route; limits are configuration, the `RATE_LIMITED` response is the contract.
+- Error bodies and logs never contain keys, provider URLs or raw upstream errors.
+- The relayer derives which leaves were claimed from the chain (the campaign root and the claims seen at its address), not from a store of its own. If it cannot tie its tree to the on-chain root, the campaign is `out-of-sync`.
+
+## 8. Fixtures and conformance
+
+[`api-fixtures/`](api-fixtures/) holds one example response per endpoint and error. They are real, not hand-written: the claim plan contains proofs that verify against its root and chain into `nextRoot`, and the campaign UTxO's datum is the datum of the plan. The campaign identifiers (reference, policy ID, address, reference script) are those of the preprod demo campaign; allocations, amounts, the tree and the UTxO are illustrative.
+
+| Fixture | Endpoint |
+|---|---|
+| `health.json` | `GET /v1/health` |
+| `campaigns.json` | `GET /v1/campaigns` |
+| `campaign.json` | `GET /v1/campaigns/{policyId}` |
+| `allocation.json`, `allocation-claimed.json` | `GET …/allocations/{credential}` |
+| `claim-plan.json` | `GET …/claim-plan` |
+| `error-not-found.json`, `error-out-of-sync.json` | error bodies |
+
+An implementation conforms when every response it can produce for these cases has the structure and value rules of these fixtures. The package `off-chain` tests the fixtures themselves (conventions, proof chain, script recomputation); the relayer tests that its responses match them, and the frontend that it parses them.

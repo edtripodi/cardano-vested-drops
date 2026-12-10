@@ -1,0 +1,161 @@
+{
+  "policyId": "705bbde148b1b8373e0145cf8726040acaaf73ae2f17dd6ba7c55292",
+  "address": "addr_test1wpc9h00pfzcmsde7q9zulpexqs9v4tmn4ch30htt5lz49ys2r0342",
+  "ref": {
+    "tokenName": "7665737465642d64726f702d64656d6f",
+    "seed": {
+      "txHash": "87f2a636cdd24ff8549f79ed52b366029cc0515346dcfac6c484574d180040fa",
+      "outputIndex": 0
+    }
+  },
+  "deps": {
+    "vestingScriptHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+    "settingsPolicy": "2a8520c91f4b12cd7338c79404afde150bcdfabb6b8703d9fd7abbaa",
+    "settingsTokenName": "73657474696e6773",
+    "maxCreationFee": "10000000",
+    "maxClaimFee": "2000000"
+  },
+  "root": "602a7d54282672a91e19c2098e362f605ffe8b417f3870c330f861c22cc5cc99",
+  "nextRoot": "af8c87c2f9ca97ae2ebf9deaf8eb75b8f8cfc4ba6831d8dd3894a9cbca97e0df",
+  "utxo": {
+    "input": {
+      "txHash": "47245bc9a3f2a2c0d4f888a4ccd53b9e79ae4de5ce9f4f138d1000ad2bd48702",
+      "outputIndex": 0
+    },
+    "output": {
+      "address": "addr_test1wpc9h00pfzcmsde7q9zulpexqs9v4tmn4ch30htt5lz49ys2r0342",
+      "amount": [
+        {
+          "unit": "lovelace",
+          "quantity": "11000000"
+        },
+        {
+          "unit": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f5644524f50",
+          "quantity": "4700"
+        },
+        {
+          "unit": "705bbde148b1b8373e0145cf8726040acaaf73ae2f17dd6ba7c552927665737465642d64726f702d64656d6f",
+          "quantity": "1"
+        }
+      ],
+      "plutusData": "d8799f5820602a7d54282672a91e19c2098e362f605ffe8b417f3870c330f861c22cc5cc99d8799f581ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeff1a05265c001a05265c001b000001a2946414b71a000927c01a001e84809fd8799f581c17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f455644524f5019125cffff030cff"
+    }
+  },
+  "datum": {
+    "root": "602a7d54282672a91e19c2098e362f605ffe8b417f3870c330f861c22cc5cc99",
+    "authority": "key:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "durationMs": 86400000,
+    "graceMs": 86400000,
+    "claimDeadlineMs": 1797785916599,
+    "maxRangeWidthMs": 600000,
+    "reserve": "2000000",
+    "allocated": [
+      {
+        "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+        "name": "5644524f50",
+        "total": "4700"
+      }
+    ],
+    "leaves": 3,
+    "maxClaimsPerTx": 12
+  },
+  "settings": {
+    "utxo": {
+      "input": {
+        "txHash": "3e9e82437cd282560ddde656adc95c85645a591adff2577ef111fabbe0236a3e",
+        "outputIndex": 0
+      },
+      "output": {
+        "address": "addr_test1wq4g2gxfra939ntn8rregp90mc2shn06hd4cwq7el4ath2swf48vx",
+        "amount": [
+          {
+            "unit": "lovelace",
+            "quantity": "2500000"
+          },
+          {
+            "unit": "2a8520c91f4b12cd7338c79404afde150bcdfabb6b8703d9fd7abbaa73657474696e6773",
+            "quantity": "1"
+          }
+        ],
+        "plutusData": "d8799fd8799f1a001e84801a0007a120d8799fd8799f581ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffd87a80ffffd87a80d87a80ff"
+      }
+    },
+    "creationFee": "2000000",
+    "claimFee": "500000",
+    "feeAddress": "addr_test1vrhwamhwamhwamhwamhwamhwamhwamhwamhwamhwamhwams8feqqp"
+  },
+  "scriptUtxo": {
+    "input": {
+      "txHash": "e0567720cd74c6f44bf6a2d74cc24cce0057c4097e3e0cfd1d2a13cab32edd18",
+      "outputIndex": 0
+    },
+    "output": {
+      "address": "addr_test1vrhwamhwamhwamhwamhwamhwamhwamhwamhwamhwamhwams8feqqp",
+      "amount": [
+        {
+          "unit": "lovelace",
+          "quantity": "35000000"
+        }
+      ],
+      "scriptHash": "705bbde148b1b8373e0145cf8726040acaaf73ae2f17dd6ba7c55292"
+    }
+  },
+  "items": [
+    {
+      "beneficiary": "key:2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db",
+      "bundle": [
+        {
+          "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+          "name": "5644524f50",
+          "total": "1000"
+        }
+      ],
+      "proof": [
+        {
+          "type": "leaf",
+          "skip": 0,
+          "neighbor": {
+            "key": "1d8ead66c684eb9d7329ae17dd75885a75cd5f3893aed29251c92bff219d294b",
+            "value": "1a5d5fc35ffb129f3ffcc298e32ebc3b1f8eaff887f598b508ec334bc9ec5cf8"
+          }
+        },
+        {
+          "type": "leaf",
+          "skip": 0,
+          "neighbor": {
+            "key": "7401c743e47b1ef4f42bd4993cf91687e04937bf4b5e5ff6d21a82c4914cdc95",
+            "value": "a426c03c7bbf954a3130380d001b281114a9a694e875512bec762fd46d22fc17"
+          }
+        }
+      ]
+    },
+    {
+      "beneficiary": "key:ccc68482d9e0eee0789e64c7674421076738f8836857ea89bcd0afb8",
+      "bundle": [
+        {
+          "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+          "name": "5644524f50",
+          "total": "2500"
+        }
+      ],
+      "proof": [
+        {
+          "type": "leaf",
+          "skip": 0,
+          "neighbor": {
+            "key": "1d8ead66c684eb9d7329ae17dd75885a75cd5f3893aed29251c92bff219d294b",
+            "value": "1a5d5fc35ffb129f3ffcc298e32ebc3b1f8eaff887f598b508ec334bc9ec5cf8"
+          }
+        },
+        {
+          "type": "leaf",
+          "skip": 0,
+          "neighbor": {
+            "key": "729a521a09e2e7c90121bd5d52aa1ffbd9be4a5a56bc853a0d3650c2ca765804",
+            "value": "03170a2e7597b7b7e3d84c05391d139a62b157e78786d8c082f29dcf4c111314"
+          }
+        }
+      ]
+    }
+  ]
+}
