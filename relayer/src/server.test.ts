@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
+import { type IncomingMessage, type Server, createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Config } from "./config.js";
 import { parseCampaignFile, storeOf } from "./registry.js";
+import { ChainProxy } from "./proxy.js";
 import { startServer } from "./server.js";
 import { shapeErrors } from "./shape.js";
 import { SimChain } from "../test/sim-chain.js";
@@ -38,17 +41,60 @@ afterEach(async () => {
   running = undefined;
 });
 
-const start = async (overrides: Partial<Config> = {}, lines: string[] = []) => {
+const start = async (overrides: Partial<Config> = {}, lines: string[] = [], proxy?: ChainProxy) => {
   const sim = await SimChain.started(file);
   running = await startServer({
     config: config(overrides),
     store: storeOf([file]),
     reader: sim,
+    proxy,
     now: () => 1_797_000_000_000,
     log: (line) => lines.push(line),
   });
   return `http://127.0.0.1:${running.port}`;
 };
+
+describe("the chain proxy over a real socket", () => {
+  let provider: Server | undefined;
+  afterEach(async () => {
+    await new Promise<void>((done) => {
+      if (provider === undefined) return done();
+      provider.close(() => done());
+      provider.closeAllConnections();
+    });
+    provider = undefined;
+  });
+
+  it("reads the chain for the browser with the key of the relayer, never one the client sent", async () => {
+    let seen: IncomingMessage["headers"] = {};
+    let url = "";
+    provider = createServer((req, res) => {
+      seen = req.headers;
+      url = req.url ?? "";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end('{"slot":141247937}');
+    });
+    await new Promise<void>((ready) => provider!.listen(0, "127.0.0.1", ready));
+    const proxy = new ChainProxy({ url: `http://127.0.0.1:${(provider.address() as AddressInfo).port}`, apiKey: "relayer-key-123" });
+    const base = await start({}, [], proxy);
+    const response = await fetch(`${base}/v1/chain/blocks/latest?page=1`, {
+      headers: { "dmtr-api-key": "client-key", authorization: "Bearer client", cookie: "a=b" },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('{"slot":141247937}');
+    expect(url).toBe("/blocks/latest?page=1");
+    expect(seen["dmtr-api-key"]).toBe("relayer-key-123");
+    expect(seen.authorization).toBeUndefined();
+    expect(seen.cookie).toBeUndefined();
+  });
+
+  it("answers a route outside the list without asking the provider", async () => {
+    const base = await start({}, [], new ChainProxy({ url: "http://127.0.0.1:1", apiKey: "relayer-key-123" }));
+    const response = await fetch(`${base}/v1/chain/scripts/abc`);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("ROUTE_NOT_ALLOWED");
+  });
+});
 
 describe("startServer", () => {
   it("listens on the configured address and answers the health route like its fixture", async () => {

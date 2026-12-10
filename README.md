@@ -85,6 +85,7 @@ just -f off-chain/Justfile deploy settings|token|campaign|refscript|claim [--dry
 ```
 on-chain/    Aiken: `campaign` multivalidator (mint Create/Close, spend Claim/Sweep)
 off-chain/   MeshJS: campaign bindings, MPF tree helpers, deployment script, tests
+relayer/     Hono service: campaign state from the chain, claim plans, read-only chain proxy
 devnet/      Yaci DevKit
 blueprint/   CIP-57 blueprint (build artifact, produced by `just build`)
 spec/        Protocol specification
@@ -105,9 +106,25 @@ The validator went through two internal reviews, and every defence has a negativ
 
 ## Status
 
-Done: spec, validator and tests, MeshJS bindings, end-to-end tests on devnet, preprod deployment with a demo campaign and a batched claim.
+Done: spec, validator and tests, MeshJS bindings, end-to-end tests on devnet, preprod deployment with a demo campaign and a batched claim, and the relayer (below).
 
-Not done yet: minimal relayer, claim frontend (`just frontend`) with `.env.example`, profitability pitch PDF.
+Not done yet: claim frontend (`just frontend`) with `.env.example`, profitability pitch PDF.
+
+## Relayer
+
+A read-only service specified in [`spec/api.md`](spec/api.md). It never signs and holds no wallet: it keeps each campaign's allocation tree in sync with the chain, answers the claim plan for a beneficiary, and forwards a fixed allowlist of read requests to the chain provider so that the provider's key never reaches a browser. If it is down, anyone can still claim by hand with a current proof.
+
+- State is derived from the chain, not stored. A campaign whose chain state cannot be reconciled with its tree is reported `out-of-sync` and no plan is served for it. The validator does not limit the outputs of a transaction, so only vesting outputs that follow the campaign continuation and reproduce its root are counted; extra outputs cannot freeze a campaign.
+- `GET /v1/health`, `/v1/campaigns`, `/v1/campaigns/{policyId}`, `.../allocations`, `.../claim-plan`, and `GET /v1/chain/*` (ten allowlisted provider routes, each segment validated, the query rebuilt, nothing of the client's headers forwarded, redirects not followed, answers limited to 200 or 404 JSON of at most 5 MB).
+- Per-client rate limit; the client is the socket address, and `X-Forwarded-For` is read only with `TRUSTED_PROXY=1`. Cross-origin reads for one configured origin. The request log holds method, path and status only.
+- Configuration is validated at start and never printed. Copy `relayer/.env.example` to `relayer/.env` (git-ignored), set `DEMETER_API_KEY`, put one `<policy id>.json` per campaign in `relayer/campaigns/`, then:
+
+```
+just -f relayer/Justfile start    # serves on 127.0.0.1:8787
+just -f relayer/Justfile test     # 256 tests; the preprod smoke runs when DEMETER_API_KEY is set
+```
+
+Known limits: preprod only; the state is rebuilt from the chain at each start; the chain proxy shares the rate limit of the other routes.
 
 ## Third-party components
 
@@ -120,6 +137,7 @@ Not done yet: minimal relayer, claim frontend (`just frontend`) with `.env.examp
 | [`aiken-lang/merkle-patricia-forestry`](https://github.com/aiken-lang/merkle-patricia-forestry) v2.1.0 and `@aiken-lang/merkle-patricia-forestry` 1.3.1 | On-chain and off-chain proofs | MPL-2.0 |
 | [`@meshsdk/core`](https://meshjs.dev) 2.0.1, `blake2b` 2.1.4 | Transaction building, hashing | see packages |
 | [Yaci DevKit](https://devkit.yaci.xyz) | Local devnet | see project |
+| [Hono](https://hono.dev) 5.0.1, `@hono/node-server` 2.1.11 | Relayer HTTP server | MIT |
 | [Demeter](https://demeter.run) | Preprod provider | service |
 
 Design reference only, no code taken: [`colll78/airdrop-linked-list`](https://github.com/colll78/airdrop-linked-list), a linked-list approach to tracking claimed airdrops, which this project replaces with a tree update.

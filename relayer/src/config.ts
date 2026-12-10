@@ -8,7 +8,7 @@ export type Config = {
   campaignsDir: string;
   rateLimitPerMinute: number;
   trustedProxy: boolean;
-  provider: ProviderConfig;
+  provider: Extract<ProviderConfig, { kind: "blockfrost" }>;
 };
 
 /** A setting is wrong. The message names the variable, never its value. */
@@ -61,7 +61,7 @@ export function loadConfig(env: Env): Config {
   if (/\s/.test(host)) throw new ConfigError("HOST", "expected an address or a name");
   const proxy = read(env, "TRUSTED_PROXY");
   if (proxy !== undefined && proxy !== "0" && proxy !== "1") throw new ConfigError("TRUSTED_PROXY", "expected 0 or 1");
-  const provider: ProviderConfig = { kind: "blockfrost", url: PROVIDER_URL };
+  const provider: Config["provider"] = { kind: "blockfrost", url: PROVIDER_URL };
   // Not enumerable, so logging or serializing the config never prints the key.
   Object.defineProperty(provider, "apiKey", { value: providerKey(env), enumerable: false });
   return {

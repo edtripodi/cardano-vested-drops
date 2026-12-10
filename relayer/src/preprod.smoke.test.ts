@@ -1,7 +1,9 @@
+import { pubKeyAddress, serializeAddressObj } from "@meshsdk/core";
 import { readFileSync } from "node:fs";
 import { createProvider } from "cardano-vested-drops-off-chain/node";
 import { describe, expect, it } from "vitest";
 
+import { ChainProxy } from "./proxy.js";
 import { providerReader } from "./reader.js";
 import { parseCampaignFile, storeOf } from "./registry.js";
 import { Relayer } from "./service.js";
@@ -51,5 +53,19 @@ describe.skipIf(KEY === undefined || KEY === "")("the demo campaign on preprod",
     expect(summary).toMatchObject({ status: "open", leavesTotal: 3, leavesClaimed: 3 });
     const detail = await relayer.campaign(file.policyId);
     expect(detail.settings.feeAddress).toMatch(/^addr_test1/);
+  }, 120_000);
+
+  it("reads the chain through the proxy: a block, the campaign output, and an address with nothing", async () => {
+    const proxy = new ChainProxy({ url: "https://cardano-preprod.blockfrost-m1.dmtr.host", apiKey: KEY }, { timeoutMs: 30_000 });
+    const none = new URLSearchParams();
+    const block = await proxy.get("blocks/latest", none);
+    expect(block.status).toBe(200);
+    expect(Number(JSON.parse(block.body).slot)).toBeGreaterThan(0);
+    const outputs = await proxy.get(`addresses/${file.address}/utxos`, new URLSearchParams("count=5"));
+    expect(outputs.status).toBe(200);
+    expect(JSON.parse(outputs.body).length).toBeGreaterThan(0);
+    const unused = serializeAddressObj(pubKeyAddress("00".repeat(28)), 0);
+    const empty = await proxy.get(`addresses/${unused}/utxos`, none);
+    expect([200, 404]).toContain(empty.status);
   }, 120_000);
 });

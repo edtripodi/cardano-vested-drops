@@ -1,6 +1,7 @@
 import { type Context, Hono } from "hono";
 
 import { ApiError } from "./errors.js";
+import type { ChainProxy } from "./proxy.js";
 import { RateLimiter } from "./rate-limit.js";
 import type { Relayer } from "./service.js";
 
@@ -18,6 +19,8 @@ export type AppOptions = {
   requestLog?: (line: string) => void;
   /** The one origin whose browsers may read the API. */
   allowedOrigin?: string | null;
+  /** Reads of the chain for the browser; without it `/v1/chain` does not exist. */
+  chainProxy?: ChainProxy;
   limit?: { perMinute: number; now: () => number; addressOf: (c: Context) => string; maxClients?: number };
 };
 
@@ -28,7 +31,7 @@ const MAX_CLIENTS = 10_000;
  * and hand it to `Relayer`; the logic is there.
  */
 export function createApp(relayer: Relayer, options: AppOptions = {}): Hono {
-  const { log = console.error, requestLog, allowedOrigin = null, limit } = options;
+  const { log = console.error, requestLog, allowedOrigin = null, limit, chainProxy } = options;
   const limiter = limit && new RateLimiter(limit.perMinute, limit.now, limit.maxClients ?? MAX_CLIENTS);
   const app = new Hono();
 
@@ -61,6 +64,15 @@ export function createApp(relayer: Relayer, options: AppOptions = {}): Hono {
   app.get("/v1/campaigns/:policyId/claim-plan", async (c) =>
     c.json(await relayer.claimPlan(policyOf(c.req.param("policyId")), c.req.queries("beneficiary") ?? [])),
   );
+
+  if (chainProxy !== undefined) {
+    const read = async (c: Context) => {
+      if (c.req.method !== "GET") throw new ApiError("ROUTE_NOT_ALLOWED");
+      const { status, body } = await chainProxy.get(c.req.path.slice("/v1/chain/".length), new URL(c.req.url).searchParams);
+      return c.body(body, status, { "Content-Type": "application/json" });
+    };
+    app.all("/v1/chain/*", read);
+  }
 
   app.notFound((c) => c.json(new ApiError("NOT_FOUND").body(), 404));
   app.onError((error, c) => {

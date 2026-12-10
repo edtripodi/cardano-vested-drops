@@ -4,6 +4,7 @@ import { getConnInfo } from "@hono/node-server/conninfo";
 import { createApp } from "./app.js";
 import type { ChainReader } from "./chain.js";
 import type { Config } from "./config.js";
+import type { ChainProxy } from "./proxy.js";
 import { clientAddress } from "./rate-limit.js";
 import type { CampaignStore } from "./registry.js";
 import { Relayer } from "./service.js";
@@ -12,17 +13,19 @@ export type ServerOptions = {
   config: Config;
   store: CampaignStore;
   reader: ChainReader;
+  proxy?: ChainProxy;
   now?: () => number;
   /** Receives one line per request and per unexpected failure. */
   log?: (line: string) => void;
 };
 
 /** Start listening. Resolves with the address and port actually bound (the system chooses the port for 0). */
-export function startServer({ config, store, reader, now = Date.now, log = console.log }: ServerOptions) {
+export function startServer({ config, store, reader, proxy, now = Date.now, log = console.log }: ServerOptions) {
   const relayer = new Relayer({ store, reader, now });
   const app = createApp(relayer, {
     log,
     requestLog: log,
+    chainProxy: proxy,
     allowedOrigin: config.allowedOrigin,
     limit: {
       perMinute: config.rateLimitPerMinute,

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "./app.js";
+import { ApiError } from "./errors.js";
+import { chainRoute } from "./proxy.js";
 import { parseCampaignFile, storeOf } from "./registry.js";
 import { Relayer } from "./service.js";
 import { shapeErrors } from "./shape.js";
@@ -191,5 +193,78 @@ describe("request log", () => {
     await logged.request(`/v1/campaigns/${campaign.policyId}/claim-plan?beneficiary=${A}`, { headers: { authorization: "Bearer SECRET" } });
     await logged.request("/v1/nothing");
     expect(lines).toEqual([`GET /v1/campaigns/${campaign.policyId}/claim-plan 200`, "GET /v1/nothing 404"]);
+  });
+});
+
+const BROKEN = `txs/${"b".repeat(64)}`;
+const EMPTY = `addresses/addr_test1${"q".repeat(30)}/utxos`;
+
+describe("chain proxy route", () => {
+  const seen: { path: string; query: string }[] = [];
+  const proxy = {
+    get: async (path: string, query: URLSearchParams) => {
+      chainRoute(path, query);
+      seen.push({ path, query: query.toString() });
+      if (path === BROKEN) throw new ApiError("UPSTREAM_UNAVAILABLE");
+      if (path === EMPTY) return { status: 404 as const, body: '{"status_code":404}' };
+      return { status: 200 as const, body: '{"slot": 7}' };
+    },
+  };
+  const proxied = (extra: object = {}) =>
+    createApp(new Relayer({ store: storeOf([file]), reader: sim, now: () => 1_797_000_000_000 }), { chainProxy: proxy as never, ...extra });
+
+  beforeEach(() => {
+    seen.length = 0;
+  });
+
+  it("hands the path and the query after /v1/chain/ to the proxy and returns what it gives, as JSON", async () => {
+    const response = await proxied().request("/v1/chain/blocks/latest?page=2");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.text()).toBe('{"slot": 7}');
+    expect(seen).toEqual([{ path: "blocks/latest", query: "page=2" }]);
+  });
+
+  it("passes the 404 of the provider on", async () => {
+    const response = await proxied().request(`/v1/chain/${EMPTY}`);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe('{"status_code":404}');
+  });
+
+  it("answers with the error of the proxy, in the format of the API", async () => {
+    const response = await proxied().request(`/v1/chain/${BROKEN}`);
+    expect(response.status).toBe(502);
+    expect((await response.json()).error.code).toBe("UPSTREAM_UNAVAILABLE");
+  });
+
+  it.each(["POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])("refuses %s with ROUTE_NOT_ALLOWED", async (method) => {
+    const response = await proxied().request("/v1/chain/blocks/latest", { method });
+    expect(response.status).toBe(403);
+    if (method !== "HEAD") expect((await response.json()).error.code).toBe("ROUTE_NOT_ALLOWED");
+    expect(seen).toEqual([]);
+  });
+
+  it("refuses the bare route", async () => {
+    for (const path of ["/v1/chain", "/v1/chain/"]) {
+      const response = await proxied().request(path);
+      expect(response.status).toBe(403);
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it("does not forward anything the client sent in its headers", async () => {
+    await proxied().request("/v1/chain/blocks/latest", { headers: { authorization: "Bearer X", cookie: "a=b", "dmtr-api-key": "mine" } });
+    expect(seen).toHaveLength(1);
+  });
+
+  it("is limited like every other route", async () => {
+    const limited = proxied({ limit: { perMinute: 1, now: () => 0, addressOf: () => "a" } });
+    expect((await limited.request("/v1/chain/blocks/latest")).status).toBe(200);
+    expect((await limited.request("/v1/chain/blocks/latest")).status).toBe(429);
+  });
+
+  it("does not exist when no proxy is configured", async () => {
+    const response = await createApp(new Relayer({ store: storeOf([file]), reader: sim, now: () => 0 })).request("/v1/chain/blocks/latest");
+    expect(response.status).toBe(404);
   });
 });

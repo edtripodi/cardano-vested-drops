@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { createProvider } from "cardano-vested-drops-off-chain/node";
 
 import { ConfigError, loadConfig } from "./config.js";
+import { ChainProxy } from "./proxy.js";
 import { providerReader } from "./reader.js";
 import { RegistryError, loadStore } from "./registry.js";
 import { startServer } from "./server.js";
@@ -14,7 +15,7 @@ try {
   const config = loadConfig(process.env);
   const store = loadStore(config.campaignsDir);
   const reader = providerReader(createProvider(config.provider));
-  const { port } = await startServer({ config, store, reader });
+  const { port } = await startServer({ config, store, reader, proxy: new ChainProxy(config.provider) });
   console.log(`relayer listening on http://${config.host}:${port} with ${store.list().length} campaign(s)`);
 } catch (error) {
   if (error instanceof ConfigError || error instanceof RegistryError) {
