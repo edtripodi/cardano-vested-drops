@@ -1,0 +1,22 @@
+import type { WalletAdapter } from './adapter'
+
+const PREFERRED = ['lace', 'eternl']
+
+const isWallet = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && typeof (value as { enable?: unknown }).enable === 'function'
+
+/** The real adapter: CIP-30 wallets from `window.cardano`, driven through Mesh's `BrowserWallet` (loaded on demand). */
+export const meshAdapter: WalletAdapter = {
+  detect: () => {
+    const injected = (window as { cardano?: Record<string, unknown> }).cardano
+    if (!injected) return []
+    const names = Object.keys(injected).filter((key) => isWallet(injected[key]))
+    return [...PREFERRED.filter((n) => names.includes(n)), ...names.filter((n) => !PREFERRED.includes(n)).sort()]
+  },
+  connect: async (name) => {
+    const { BrowserWallet } = await import('@meshsdk/core')
+    const wallet = await BrowserWallet.enable(name)
+    const [address, networkId] = await Promise.all([wallet.getChangeAddress(), wallet.getNetworkId()])
+    return { address, networkId }
+  },
+}
