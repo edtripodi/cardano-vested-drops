@@ -97,7 +97,7 @@ Summary & { ref: CampaignRef, deps: Deps, datum: Datum, settings: Settings,
 
 ### `GET /v1/campaigns/{policyId}/allocations/{credential}`
 
-The allocation of one beneficiary: `{ policyId, beneficiary: Credential, bundle: Asset[], claimed: bool }`. There is deliberately no endpoint that lists all leaves. Fixtures: `allocation.json`, `allocation-claimed.json`. Errors: `CAMPAIGN_NOT_FOUND`, `ALLOCATION_NOT_FOUND` (404), `BAD_REQUEST` (400, malformed credential).
+The allocation of one beneficiary: `{ policyId, beneficiary: Credential, bundle: Asset[], claimed: bool }`. There is deliberately no endpoint that lists all leaves. Fixtures: `allocation.json`, `allocation-claimed.json`. Errors: `CAMPAIGN_NOT_FOUND`, `ALLOCATION_NOT_FOUND` (404), `BAD_REQUEST` (400, malformed credential), `TREE_OUT_OF_SYNC` (503: whether a leaf was claimed cannot be told while the campaign is out of sync).
 
 ### `GET /v1/campaigns/{policyId}/claim-plan?beneficiary={credential}[&beneficiary=…]`
 
@@ -138,6 +138,7 @@ Transactions are **not** submitted through the relayer: the claimer's wallet sub
 | 409 | `ALLOCATION_ALREADY_CLAIMED` | The leaf was already claimed. |
 | 409 | `CAMPAIGN_NOT_OPEN` | A claim plan was requested for a campaign that is not `open`. |
 | 429 | `RATE_LIMITED` | Too many requests from one client. |
+| 500 | `INTERNAL_ERROR` | An unexpected failure of the relayer. The body is always the generic one; the cause is only in the relayer's log. |
 | 502 | `UPSTREAM_UNAVAILABLE` | The chain provider failed. |
 | 503 | `TREE_OUT_OF_SYNC` | The relayer's tree does not match the campaign on-chain. The relayer never serves a proof it cannot tie to the chain; a retry after a short wait usually resolves it. |
 
