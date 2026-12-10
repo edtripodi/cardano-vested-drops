@@ -8,7 +8,6 @@ import {
   MeshWallet,
   mint,
   NetworkInput,
-  output,
   pubKeyAddress,
   resolveNativeScriptHash,
   serializeAddressObj,
@@ -20,9 +19,10 @@ import {
 } from "@meshsdk/core";
 
 import { CampaignContract, type SettingsRef } from "../src/campaign.js";
-import { type Credential, settingsDatumData } from "../src/campaign-data.js";
+import { type Credential } from "../src/campaign-data.js";
 import { hasBundledBlueprint } from "../src/blueprint.js";
 import { resolveNetwork } from "../src/node.js";
+import { launchSettings } from "../src/settings.js";
 
 // What the campaign integration tests share: a funded wallet on a Yaci devnet,
 // a test token, the Settings UTxO and a contract wired to them.
@@ -133,30 +133,31 @@ export async function setupDevnet(options: DevnetOptions = {}): Promise<Devnet> 
   );
   const builder = new TxBuilder({ network, provider });
 
-  // One native policy of the wallet's key for the test token and the Settings NFT.
+  // The test token the campaigns distribute: one native policy of the wallet's key.
   const nativePolicy = { type: "sig" as const, keyHash: authorityHash };
   const policyId = resolveNativeScriptHash(nativePolicy);
   const tokenName = stringToHex("DROP");
-  const settingsName = stringToHex("settings");
-  const treasuryHash = randomBytes(28).toString("hex");
-  const treasuryAddress = serializeAddressObj(pubKeyAddress(treasuryHash), 0);
-  const setup = await builder.build(
-    [
-      mint.native({ script: nativePolicy, assets: { [tokenName]: 1_000_000_000n, [settingsName]: 1n } }),
-      output({
-        address: treasuryAddress,
-        value: { lovelace: 2_000_000n, [policyId + settingsName]: 1n },
-        datum: {
-          type: "inline",
-          data: settingsDatumData({ creationFee, claimFee, feeAddress: keyCredential(treasuryHash) }),
-        },
-        label: "settings",
-      }),
-    ],
+  const mintToken = await builder.build(
+    [mint.native({ script: nativePolicy, assets: { [tokenName]: 1_000_000_000n } })],
     { payer: wallet },
   );
-  const setupHash = await send(provider, setup as unknown as Built);
-  const settingsUtxo = (await provider.fetchUTxOs(setupHash)).find((u) => u.output.address === treasuryAddress)!;
+  await send(provider, mintToken as unknown as Built);
+
+  // The real ContractsLibrary Settings, with the fees paid to a treasury key.
+  const treasuryHash = randomBytes(28).toString("hex");
+  const treasuryAddress = serializeAddressObj(pubKeyAddress(treasuryHash), 0);
+  const launched = await launchSettings({
+    provider,
+    network,
+    wallet,
+    seed: await largestUtxo(provider, address),
+    setup: { authority: authorityHash, applyDelayMs: 60_000, networkId: 0 },
+    fees: { creationFee, claimFee, feeAddress: keyCredential(treasuryHash) },
+  });
+  const settingsHash = await send(provider, launched.tx as unknown as Built);
+  const settingsUtxo = (await provider.fetchUTxOs(settingsHash)).find(
+    (u) => u.output.address === launched.scripts.address,
+  )!;
 
   const contract = new CampaignContract({
     provider,
@@ -165,8 +166,8 @@ export async function setupDevnet(options: DevnetOptions = {}): Promise<Devnet> 
     wallet,
     deps: {
       vestingScriptHash: deserializeAddress(vestingScriptAddress(0)).scriptHash,
-      settingsPolicy: policyId,
-      settingsTokenName: settingsName,
+      settingsPolicy: launched.scripts.policyId,
+      settingsTokenName: launched.scripts.tokenName,
       maxCreationFee: 3_000_000n,
       maxClaimFee: 2_000_000n,
     },

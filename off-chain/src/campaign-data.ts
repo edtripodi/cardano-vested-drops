@@ -171,13 +171,12 @@ export type FeeSettingsInput = {
   feeAddress: Credential;
 };
 
+/** `FeeSettings { creation_fee, claim_fee, fee_address }`: the `current` value of the Settings datum. */
+export const feeSettingsData = (s: FeeSettingsInput) =>
+  mConStr0([s.creationFee, s.claimFee, mConStr0([credentialData(s.feeAddress), none()])]);
+
 /** `SettingsDatum { current: FeeSettings, next: None, next_apply: None }`. */
-export const settingsDatumData = (s: FeeSettingsInput) =>
-  mConStr0([
-    mConStr0([s.creationFee, s.claimFee, mConStr0([credentialData(s.feeAddress), none()])]),
-    none(),
-    none(),
-  ]);
+export const settingsDatumData = (s: FeeSettingsInput) => mConStr0([feeSettingsData(s), none(), none()]);
 
 // ----- The allocation tree -----
 
