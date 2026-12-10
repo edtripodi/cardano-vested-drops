@@ -19,9 +19,11 @@ import { GiftCardContract } from "./contract.js";
 const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
 export type Network = keyof typeof NETWORK_IDS;
 
-// Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
-const demeterUrl = (network: Network, apiKey: string) =>
-  `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
+// Demeter's Blockfrost-compatible API. The key is NOT part of the URL: it goes
+// in the `dmtr-api-key` request header (see protectDemeterKey), so the URL is
+// safe to log.
+const demeterUrl = (network: Network) =>
+  `https://cardano-${network}.blockfrost-m1.dmtr.host`;
 
 // How this project reaches the chain. The choice is driven entirely by the
 // shared ../.env, which is the cardano-init interface contract's connection
@@ -36,7 +38,9 @@ export type ChainProvider = BlockfrostProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
+  // `apiKey` is non-enumerable (see withHiddenKey), so logging or serializing a
+  // config never prints it.
+  | { kind: "blockfrost"; url: string; apiKey?: string };
 
 export type GiftCardEnv = {
   network: Network;
@@ -83,10 +87,10 @@ export function loadEnv(
   } else {
     const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
     if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
-    provider = {
+    provider = withHiddenKey({
       kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
-    };
+      url: demeterUrl(network in NETWORK_IDS ? network : "preview"),
+    }, apiKey);
   }
 
   // A signing wallet is needed in both modes.
@@ -104,6 +108,54 @@ export function loadEnv(
   };
 }
 
+function withHiddenKey<T extends object>(config: T, apiKey: string): T {
+  if (apiKey) Object.defineProperty(config, "apiKey", { value: apiKey, enumerable: false });
+  return config;
+}
+
+const DEMETER_KEY_HEADER = "dmtr-api-key";
+
+// The slice of axios that Mesh's BlockfrostProvider exposes only as a private
+// field; Mesh offers no public way to send a header, so it is set here.
+type HttpClient = {
+  defaults: { headers: { common: Record<string, string> } };
+  interceptors: { response: { use(ok: (r: unknown) => unknown, err: (e: unknown) => never): void } };
+};
+
+/**
+ * Send the Demeter key as a header and keep it out of everything that could
+ * be logged: axios errors carry the request config and the raw request, both
+ * of which hold the header, so they are stripped before the error leaves.
+ */
+function protectDemeterKey(provider: BlockfrostProvider, url: string, apiKey: string): void {
+  if (!url.startsWith("https://")) throw new Error("Refusing to send an API key over a non-HTTPS URL.");
+  if (!/^[\x21-\x7e]+$/.test(apiKey)) throw new Error("DEMETER_API_KEY has invalid characters.");
+  const http = (provider as unknown as { _axiosInstance?: HttpClient })._axiosInstance;
+  if (!http) throw new Error("Unsupported @meshsdk/provider: cannot attach the API key header.");
+  http.defaults.headers.common[DEMETER_KEY_HEADER] = apiKey;
+  const strip = (cfg?: { headers?: Record<string, unknown> & { delete?: (k: string) => unknown } }) => {
+    const headers = cfg?.headers;
+    if (!headers) return;
+    headers.delete?.(DEMETER_KEY_HEADER);
+    delete headers[DEMETER_KEY_HEADER];
+  };
+  http.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      const e = error as {
+        config?: Parameters<typeof strip>[0];
+        request?: unknown;
+        response?: { config?: Parameters<typeof strip>[0]; request?: unknown };
+      };
+      strip(e?.config);
+      strip(e?.response?.config);
+      if (e) e.request = undefined;
+      if (e?.response) e.response.request = undefined;
+      throw error;
+    },
+  );
+}
+
 /** Construct the chain provider described by the resolved environment. */
 export function createProvider(config: ProviderConfig): ChainProvider {
   if (config.kind === "yaci") {
@@ -113,7 +165,9 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       : new YaciProvider(config.url);
   }
   // A URL (not a project id) selects Mesh's custom-endpoint mode.
-  return new BlockfrostProvider(config.url);
+  const provider = new BlockfrostProvider(config.url);
+  if (config.apiKey) protectDemeterKey(provider, config.url, config.apiKey);
+  return provider;
 }
 
 /**
