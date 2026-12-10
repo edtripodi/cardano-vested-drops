@@ -66,6 +66,8 @@ Devnet (Yaci), tree of 1,000 leaves, `coinsPerUtxoByte` 4,310. Limits per transa
 
 Requirements: [`just`](https://just.systems), [Aiken](https://aiken-lang.org) v1.1.24, Node 22+, Docker (for the Yaci DevKit devnet).
 
+`off-chain/`, `relayer/` and `frontend/` are npm workspaces: `just install` (also run by every recipe that needs it) does a single `npm install` at the root.
+
 ```bash
 just build    # on-chain build (writes blueprint/plutus.json), then off-chain
 just test     # Aiken tests, then off-chain tests, then the end-to-end tests on an ephemeral devnet

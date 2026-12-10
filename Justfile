@@ -10,6 +10,16 @@
 default:
     @just --list
 
+# --- npm workspaces (off-chain, relayer, frontend) ---
+# One install and one lockfile at the root. The component Justfiles call this
+# before they run, so each still works on its own. Only installs when a
+# package.json is newer than the last install; `just clean` forces a fresh one.
+install:
+    @marker=node_modules/.package-lock.json; \
+    if [ ! -f $marker ] || [ package.json -nt $marker ] || [ package-lock.json -nt $marker ] || [ off-chain/package.json -nt $marker ] || [ relayer/package.json -nt $marker ] || [ frontend/package.json -nt $marker ]; then \
+      npm install --no-fund --no-audit --loglevel=error; \
+    fi
+
 # --- On-chain (Aiken) ---
 build-on-chain:
     @echo '{{BOLD + CYAN}}▶ on-chain · building · Aiken{{NORMAL}}'
@@ -60,4 +70,7 @@ clean:
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
+    just -f relayer/Justfile clean
+    just -f frontend/Justfile clean
+    rm -rf node_modules
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

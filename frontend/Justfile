@@ -2,20 +2,25 @@
 # Part of cardano-vested-drops
 #
 # It talks to the relayer over HTTP (spec/api.md) and to the wallet over
-# CIP-30. It does not import the other components' source.
+# CIP-30. It imports the off-chain library from its built dist/, never the
+# source of another component.
 
 _install:
-    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+    @just -f ../Justfile install
 
-build: _install
+# The off-chain library the frontend imports (its dist/).
+_off-chain:
+    @just -f ../off-chain/Justfile build
+
+build: _off-chain _install
     @npm run --silent build
 
-test: _install
+test: _off-chain _install
     @npm run --silent test
 
 # Dev server on http://localhost:5173 (needs the relayer on 8787: `just -f ../relayer/Justfile dev`).
-dev: _install
+dev: _off-chain _install
     npm run dev
 
 clean:
-    @rm -rf dist node_modules
+    @rm -rf dist
