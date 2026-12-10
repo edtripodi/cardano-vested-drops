@@ -5,6 +5,7 @@ import campaign from '../../../../spec/api-fixtures/campaign.json'
 import campaigns from '../../../../spec/api-fixtures/campaigns.json'
 import notFound from '../../../../spec/api-fixtures/error-not-found.json'
 import outOfSync from '../../../../spec/api-fixtures/error-out-of-sync.json'
+import claimPlan from '../../../../spec/api-fixtures/claim-plan.json'
 import health from '../../../../spec/api-fixtures/health.json'
 import { ApiError, createApi } from './client'
 
@@ -60,6 +61,36 @@ describe('api client: valid responses', () => {
   it('ignores unknown fields (spec §2)', async () => {
     const { api } = apiWith(() => json({ ...health, extra: { nested: 1 } }))
     expect((await api.health()).status).toBe('ok')
+  })
+})
+
+describe('api client: claim plan', () => {
+  it('reads the plan and asks for each beneficiary as its own query parameter', async () => {
+    const { api, fetchFn } = apiWith(() => json(claimPlan))
+    const plan = await api.claimPlan(POLICY, [CRED, 'script:' + 'ab'.repeat(28)])
+    expect(plan.nextRoot).toBe(claimPlan.nextRoot)
+    expect(plan.items).toHaveLength(claimPlan.items.length)
+    expect(fetchFn.mock.calls[0]?.[0]).toBe(
+      `/v1/campaigns/${POLICY}/claim-plan?beneficiary=key%3A${CRED.slice(4)}&beneficiary=script%3A${'ab'.repeat(28)}`,
+    )
+  })
+
+  const badPlans: [string, (p: typeof claimPlan) => unknown][] = [
+    ['an unknown proof step type', (p) => ({ ...p, items: [{ ...p.items[0], proof: [{ type: 'twig', skip: 0 }] }, ...p.items.slice(1)] })],
+    ['a fork without its neighbour', (p) => ({ ...p, items: [{ ...p.items[0], proof: [{ type: 'fork', skip: 0 }] }] })],
+    ['a utxo without its input', (p) => ({ ...p, utxo: { output: p.utxo.output } })],
+    ['a quantity as a number', (p) => ({ ...p, utxo: { ...p.utxo, output: { ...p.utxo.output, amount: [{ unit: 'lovelace', quantity: 5 }] } } })],
+    ['a root that is not hex', (p) => ({ ...p, root: 'zz' })],
+    ['no settings utxo', (p) => ({ ...p, settings: { ...p.settings, utxo: undefined } })],
+  ]
+  it.each(badPlans)('rejects %s', async (_name, make) => {
+    const { api } = apiWith(() => json(make(claimPlan)))
+    expect(await api.claimPlan(POLICY, [CRED]).catch((e) => e)).toMatchObject({ code: 'BAD_RESPONSE' })
+  })
+
+  it('passes the relayer errors through', async () => {
+    const { api } = apiWith(() => json({ error: { code: 'ALLOCATION_ALREADY_CLAIMED', message: 'x' } }, 409))
+    expect(await api.claimPlan(POLICY, [CRED]).catch((e) => e)).toMatchObject({ code: 'ALLOCATION_ALREADY_CLAIMED', status: 409 })
   })
 })
 

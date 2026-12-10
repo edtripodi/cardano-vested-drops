@@ -305,3 +305,46 @@ a.btn { text-decoration: none; }
 .skeleton { height: 10rem; border-radius: var(--radius); background: var(--surface-2); border: var(--hairline) solid var(--border); margin-bottom: var(--s-16); }
 @media (prefers-reduced-motion: no-preference) { .skeleton { animation: pulse 1.4s ease-in-out infinite; } }
 @keyframes pulse { 50% { opacity: 0.55; } }
+
+/* claim: a modal on desktop, a bottom drawer (at most 80% of the viewport) on narrow screens.
+   Its size does not depend on the state of the claim. */
+.claim-dlg { --claim-h: 34rem; --claim-hm: 38.5rem; --status-h: 8.5rem; padding: 0; width: min(44rem, calc(100% - var(--s-32))); max-width: none; height: min(var(--claim-h), calc(100vh - var(--s-64))); height: min(var(--claim-h), calc(100dvh - var(--s-64))); max-height: calc(100vh - var(--s-64)); max-height: calc(100dvh - var(--s-64)); overflow: auto; }
+.claim-dlg[open] { display: flex; flex-direction: column; }
+@media (min-width: 40em) and (max-width: 46.999em) { .claim-dlg { --claim-h: 35.5rem; --status-h: 10rem; } }
+@media (max-width: 39.999em) { .claim-dlg { --status-h: 7rem; } }
+@media (max-width: 26em) { .claim-dlg { --status-h: 8rem; --claim-hm: 40.5rem; } }
+@media (max-width: 21em) { .claim-dlg { --status-h: 10rem; --claim-hm: 44rem; } }
+.dlg-head { flex: none; position: sticky; top: 0; z-index: 1; background: var(--surface); display: flex; align-items: center; justify-content: space-between; gap: var(--s-16); padding: var(--s-8) var(--s-8) var(--s-8) var(--s-16); border-bottom: var(--hairline) solid var(--border); }
+.dlg-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--s-16); display: flex; flex-direction: column; }
+.dlg-foot { flex: none; position: sticky; bottom: 0; z-index: 1; padding: var(--s-16); border-top: var(--hairline) solid var(--border); background: var(--surface); }
+.iconbtn { min-width: 2.75rem; min-height: 2.75rem; border: var(--hairline) solid var(--control); background: transparent; color: var(--text); border-radius: var(--radius); cursor: pointer; display: inline-grid; place-items: center; }
+.iconbtn:hover { background: var(--surface-2); }
+.iconbtn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.rowline { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-16); flex-wrap: wrap; }
+.fees { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-8); padding: var(--s-16); background: var(--surface-2); border-radius: var(--radius); }
+.fee { display: grid; gap: var(--s-2); min-width: 0; }
+.fee dt { font-size: var(--fs-xs); color: var(--muted); }
+.fee dd { font-weight: 500; overflow-wrap: anywhere; }
+.claim-grid { display: grid; gap: var(--s-16); flex: 1 1 auto; align-content: start; }
+.claim-review, .claim-progress { display: flex; flex-direction: column; gap: var(--s-16); min-width: 0; }
+.claim-status { min-height: var(--status-h); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-8); }
+.steps li { display: flex; align-items: center; gap: var(--s-8); color: var(--muted); font-size: var(--fs-sm); }
+.steps li .n { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: var(--hairline) solid var(--control); display: grid; place-items: center; font-size: var(--fs-xs); flex: none; }
+.steps li.done { color: var(--text); }
+.steps li.done .n { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+.steps li.now { color: var(--text); font-weight: 600; }
+.steps li.now .n { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+.m-only { display: none; }
+@media (min-width: 40em) {
+  .claim-grid { grid-template-columns: 1fr 1fr; gap: var(--s-24); align-content: stretch; }
+  .claim-progress .steps { flex: 1 1 auto; grid-auto-rows: minmax(1.5rem, 1fr); align-content: stretch; }
+}
+@media (max-width: 39.999em) {
+  .m-only { display: block; }
+  .d-only { display: none; }
+  .claim-dlg { width: 100%; margin: auto 0 0; height: min(var(--claim-hm), 80vh); height: min(var(--claim-hm), 80dvh); max-height: 80vh; max-height: 80dvh; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
+  .claim-dlg[open] { animation: drawer 0.2s ease-out; }
+}
+@keyframes drawer { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .claim-dlg[open] { animation: none; } }

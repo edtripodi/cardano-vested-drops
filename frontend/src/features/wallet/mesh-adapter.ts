@@ -1,4 +1,5 @@
 import type { WalletAdapter } from './adapter'
+import { setCurrentWallet } from './mesh-session'
 
 const PREFERRED = ['lace', 'eternl']
 
@@ -17,6 +18,8 @@ export const meshAdapter: WalletAdapter = {
     const { BrowserWallet } = await import('@meshsdk/core')
     const wallet = await BrowserWallet.enable(name)
     const [address, networkId] = await Promise.all([wallet.getChangeAddress(), wallet.getNetworkId()])
+    setCurrentWallet(wallet)
     return { address, networkId }
   },
+  disconnect: () => setCurrentWallet(null),
 }

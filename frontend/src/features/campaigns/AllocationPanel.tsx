@@ -14,9 +14,9 @@ export type AllocationView =
   | { kind: 'error'; unavailable: boolean; onRetry: () => void }
   | { kind: 'none'; address: string }
   | { kind: 'claimed' }
-  | { kind: 'claimable'; address: string; bundle: AssetAmount[]; vesting: string; claimPath: string }
+  | { kind: 'claimable'; address: string; credential: string; bundle: AssetAmount[]; vesting: string; claimPath: string }
 
-function Body({ view }: { view: AllocationView }) {
+export function AllocationBody({ view }: { view: AllocationView }) {
   switch (view.kind) {
     case 'no-wallet':
       return <p className="muted">No Cardano wallet was found in this browser. Install a CIP-30 wallet such as Lace or Eternl, then reload.</p>
@@ -108,7 +108,7 @@ export function AllocationPanel({ view }: { view: AllocationView }) {
   return (
     <aside className="card stack-sm" aria-labelledby="h-allocation" aria-label="Your allocation">
       <h2 id="h-allocation">Your allocation</h2>
-      <Body view={view} />
+      <AllocationBody view={view} />
     </aside>
   )
 }

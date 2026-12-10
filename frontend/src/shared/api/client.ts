@@ -1,5 +1,5 @@
 import type { ZodType } from 'zod'
-import { allocationSchema, campaignSchema, campaignsSchema, errorSchema, healthSchema } from './schemas'
+import { allocationSchema, campaignSchema, campaignsSchema, claimPlanSchema, errorSchema, healthSchema } from './schemas'
 
 export class ApiError extends Error {
   constructor(
@@ -48,6 +48,11 @@ export function createApi({ baseUrl, fetch: fetchFn = (...args) => globalThis.fe
     campaign: (policyId: string) => get(`/campaigns/${seg(policyId)}`, campaignSchema),
     allocation: (policyId: string, beneficiary: string) =>
       get(`/campaigns/${seg(policyId)}/allocations/${seg(beneficiary)}`, allocationSchema),
+    claimPlan: (policyId: string, beneficiaries: readonly string[]) =>
+      get(
+        `/campaigns/${seg(policyId)}/claim-plan?${beneficiaries.map((b) => `beneficiary=${seg(b)}`).join('&')}`,
+        claimPlanSchema,
+      ),
   }
 }
 

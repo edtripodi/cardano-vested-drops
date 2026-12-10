@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WalletAdapter } from '../features/wallet/adapter'
 import { fakeApi } from '../test/fake-api'
+import { idleEngine } from '../test/fake-engine'
 import { App } from './App'
 
 const ADDR = 'addr_test1qp2fh9xqmd9hxs3y8w9m4jjsq2ssjqp83dqsqnx4w5n5m7h24nga'
@@ -28,7 +29,7 @@ function setup(route = '/', names?: string[]) {
   const user = userEvent.setup()
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App adapter={wallet.adapter} api={fakeApi()} />
+      <App adapter={wallet.adapter} api={fakeApi()} claimEngine={idleEngine} />
     </MemoryRouter>,
   )
   const avatar = () => screen.getByRole('button', { name: /account menu/i })
@@ -109,7 +110,7 @@ describe('App: wallet flow', () => {
     const adapter: WalletAdapter = { detect: () => [...names], connect: () => new Promise(() => {}) }
     render(
       <MemoryRouter>
-        <App adapter={adapter} api={fakeApi()} />
+        <App adapter={adapter} api={fakeApi()} claimEngine={idleEngine} />
       </MemoryRouter>,
     )
     expect(screen.getByRole('button', { name: /no wallet found/i })).toBeInTheDocument()

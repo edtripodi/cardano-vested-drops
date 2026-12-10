@@ -1,11 +1,12 @@
 import allocationClaimed from '../../../spec/api-fixtures/allocation-claimed.json'
 import allocation from '../../../spec/api-fixtures/allocation.json'
 import campaign from '../../../spec/api-fixtures/campaign.json'
+import claimPlanJson from '../../../spec/api-fixtures/claim-plan.json'
 import campaigns from '../../../spec/api-fixtures/campaigns.json'
 import { vi } from 'vitest'
 import type { Api } from '../shared/api/client'
 import { ApiError } from '../shared/api/client'
-import { campaignSchema, campaignsSchema, allocationSchema } from '../shared/api/schemas'
+import { campaignSchema, campaignsSchema, allocationSchema, claimPlanSchema } from '../shared/api/schemas'
 import { keyAddress } from '../shared/cardano/test-address'
 
 export const fixtures = {
@@ -13,6 +14,7 @@ export const fixtures = {
   campaign: campaignSchema.parse(campaign),
   allocation: allocationSchema.parse(allocation),
   claimed: allocationSchema.parse(allocationClaimed),
+  claimPlan: claimPlanSchema.parse(claimPlanJson),
 }
 
 /** A preprod address whose payment credential is the fixture beneficiary's. */
@@ -27,6 +29,7 @@ export function fakeApi(overrides: Partial<Api> = {}): Api {
     campaigns: vi.fn(async () => fixtures.campaigns),
     campaign: vi.fn(async () => fixtures.campaign),
     allocation: vi.fn(async () => fixtures.allocation),
+    claimPlan: vi.fn(async () => fixtures.claimPlan),
     ...overrides,
   }
 }

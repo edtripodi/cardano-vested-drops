@@ -33,32 +33,63 @@ export const summarySchema = z.object({
 
 export const campaignsSchema = z.object({ campaigns: z.array(summarySchema) })
 
-export const campaignSchema = summarySchema.extend({
-  ref: z.object({ tokenName: hex, seed: outRef }),
-  deps: z.object({
-    vestingScriptHash: hash,
-    settingsPolicy: hash,
-    settingsTokenName: hex,
-    maxCreationFee: amount,
-    maxClaimFee: amount,
+const refSchema = z.object({ tokenName: hex, seed: outRef })
+const depsSchema = z.object({
+  vestingScriptHash: hash,
+  settingsPolicy: hash,
+  settingsTokenName: hex,
+  maxCreationFee: amount,
+  maxClaimFee: amount,
+})
+const datumSchema = z.object({
+  root: hex,
+  authority: credential,
+  durationMs: count,
+  graceMs: count,
+  claimDeadlineMs: count,
+  maxRangeWidthMs: count,
+  reserve: amount,
+  allocated: z.array(asset),
+  leaves: count,
+  maxClaimsPerTx: count,
+})
+const settingsSchema = z.object({ creationFee: amount, claimFee: amount, feeAddress: address })
+const utxoSchema = z.object({
+  input: outRef,
+  output: z.object({
+    address,
+    amount: z.array(z.object({ unit: z.string().regex(/^(lovelace|([0-9a-f]{2})+)$/), quantity: amount })),
+    plutusData: hex.optional(),
+    scriptHash: hex.optional(),
   }),
-  datum: z
-    .object({
-      root: hex,
-      authority: credential,
-      durationMs: count,
-      graceMs: count,
-      claimDeadlineMs: count,
-      maxRangeWidthMs: count,
-      reserve: amount,
-      allocated: z.array(asset),
-      leaves: count,
-      maxClaimsPerTx: count,
-    })
-    .optional(),
-  settings: z.object({ creationFee: amount, claimFee: amount, feeAddress: address }),
+})
+const proofStep = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('branch'), skip: count, neighbors: hex }),
+  z.object({ type: z.literal('fork'), skip: count, neighbor: z.object({ nibble: count, prefix: hex, root: hex }) }),
+  z.object({ type: z.literal('leaf'), skip: count, neighbor: z.object({ key: hex, value: hex }) }),
+])
+
+export const campaignSchema = summarySchema.extend({
+  ref: refSchema,
+  deps: depsSchema,
+  datum: datumSchema.optional(),
+  settings: settingsSchema,
   vestingAddress: address,
   scriptRef: outRef.nullable(),
+})
+
+export const claimPlanSchema = z.object({
+  policyId: hash,
+  address,
+  ref: refSchema,
+  deps: depsSchema,
+  root: hex,
+  nextRoot: hex,
+  utxo: utxoSchema,
+  datum: datumSchema,
+  settings: settingsSchema.extend({ utxo: utxoSchema }),
+  scriptUtxo: utxoSchema.nullable(),
+  items: z.array(z.object({ beneficiary: credential, bundle: z.array(asset), proof: z.array(proofStep) })),
 })
 
 export const allocationSchema = z.object({
@@ -74,5 +105,6 @@ export type Health = z.infer<typeof healthSchema>
 export type Status = z.infer<typeof statusSchema>
 export type Summary = z.infer<typeof summarySchema>
 export type Campaign = z.infer<typeof campaignSchema>
+export type ClaimPlan = z.infer<typeof claimPlanSchema>
 export type Allocation = z.infer<typeof allocationSchema>
 export type Asset = z.infer<typeof asset>

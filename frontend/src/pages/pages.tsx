@@ -3,6 +3,7 @@ import { CampaignDetail } from '../features/campaigns/CampaignDetail'
 import { CampaignList } from '../features/campaigns/CampaignList'
 import { AllocationSection } from '../features/campaigns/AllocationSection'
 import { useCampaign, useCampaigns } from '../features/campaigns/queries'
+import { ClaimRoute } from '../features/claim/ClaimRoute'
 import { ApiError } from '../shared/api/client'
 import { ErrorNotice, Loading } from '../shared/ui/Notice'
 
@@ -37,7 +38,7 @@ export function ListPage() {
   )
 }
 
-function CampaignView({ policyId }: { policyId: string }) {
+function CampaignView({ policyId, claim }: { policyId: string; claim: boolean }) {
   const campaign = useCampaign(policyId)
   if (campaign.isPending) return <Loading label="Loading campaign…" lines={3} />
   if (campaign.isError) {
@@ -67,12 +68,13 @@ function CampaignView({ policyId }: { policyId: string }) {
     <div className="split">
       <CampaignDetail campaign={campaign.data} nowMs={Date.now()} />
       <AllocationSection campaign={campaign.data} />
+      {claim && <ClaimRoute campaign={campaign.data} />}
     </div>
   )
 }
 
-export function DetailPage() {
+export function DetailPage({ claim = false }: { claim?: boolean }) {
   const { policyId = '' } = useParams()
   if (!POLICY_ID.test(policyId)) return <NotFoundPage />
-  return <CampaignView policyId={policyId} />
+  return <CampaignView policyId={policyId} claim={claim} />
 }

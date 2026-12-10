@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { idleEngine } from '../../test/fake-engine'
 import { App } from '../../app/App'
 import type { WalletAdapter } from '../wallet/adapter'
 import type { Api } from '../../shared/api/client'
@@ -19,7 +20,7 @@ function setup({ api = fakeApi(), route = '/', wallets = ['lace'], networkId = 0
   const user = userEvent.setup()
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App adapter={adapter} api={api} queryClient={queryClient} />
+      <App adapter={adapter} api={api} claimEngine={idleEngine} queryClient={queryClient} />
     </MemoryRouter>,
   )
   const main = () => within(screen.getByRole('main'))

@@ -38,8 +38,9 @@ export function WalletProvider({ adapter, children }: { adapter: WalletAdapter; 
 
   const disconnect = useCallback(() => {
     attempt.current++
+    adapter.disconnect?.()
     dispatch({ type: 'disconnect' })
-  }, [])
+  }, [adapter])
 
   const value = useMemo(() => ({ wallet, connect, disconnect }), [wallet, connect, disconnect])
   return <WalletContext value={value}>{children}</WalletContext>
