@@ -27,5 +27,11 @@ test: _install
 dev: _install
     npm run start
 
+# Deploy the demo to preprod, one stage at a time (settings, token, campaign,
+# refscript, claim); add --dry to build without sending. Needs MNEMONIC and
+# DEMETER_API_KEY in .env. Records what it creates in deployment/preprod.json.
+deploy stage *flags: _install
+    npx tsx scripts/deploy.ts {{stage}} {{flags}}
+
 clean:
     @rm -rf node_modules dist

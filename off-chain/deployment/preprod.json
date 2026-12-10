@@ -1,0 +1,43 @@
+{
+  "settings": {
+    "seed": {
+      "txHash": "3b28e67b9efc110e7263a9bef82e9a6afbf707f8cc10c20d780477159ed4a1c2",
+      "outputIndex": 0
+    },
+    "txHash": "3e9e82437cd282560ddde656adc95c85645a591adff2577ef111fabbe0236a3e",
+    "policyId": "2a8520c91f4b12cd7338c79404afde150bcdfabb6b8703d9fd7abbaa",
+    "address": "addr_test1wq4g2gxfra939ntn8rregp90mc2shn06hd4cwq7el4ath2swf48vx"
+  },
+  "token": {
+    "txHash": "87f2a636cdd24ff8549f79ed52b366029cc0515346dcfac6c484574d180040fa",
+    "policyId": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+    "tokenName": "5644524f50"
+  },
+  "campaign": {
+    "txHash": "47245bc9a3f2a2c0d4f888a4ccd53b9e79ae4de5ce9f4f138d1000ad2bd48702",
+    "ref": {
+      "tokenName": "7665737465642d64726f702d64656d6f",
+      "seed": {
+        "txHash": "87f2a636cdd24ff8549f79ed52b366029cc0515346dcfac6c484574d180040fa",
+        "outputIndex": 0
+      }
+    },
+    "policyId": "705bbde148b1b8373e0145cf8726040acaaf73ae2f17dd6ba7c55292",
+    "address": "addr_test1wpc9h00pfzcmsde7q9zulpexqs9v4tmn4ch30htt5lz49ys2r0342",
+    "claimDeadlineMs": 1797785916599,
+    "beneficiaries": [
+      "189dc2dd83fb8b455d3f8577e859d4450f1b633a4f5878d351b0ac55",
+      "b4d060f89217fe7a039ea1e4234e3ffbd5c47590f3d1f5d73bc6117a",
+      "ca3aace039de84f0bb0b4f7518af7a71687ce4c356f83787aa3abe95"
+    ],
+    "claimed": [
+      0,
+      1,
+      2
+    ]
+  },
+  "refscript": {
+    "txHash": "e0567720cd74c6f44bf6a2d74cc24cce0057c4097e3e0cfd1d2a13cab32edd18",
+    "outputIndex": 0
+  }
+}
