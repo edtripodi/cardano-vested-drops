@@ -47,6 +47,16 @@ describe("providerReader", () => {
     });
   });
 
+  it("leaves out a script hash or a datum the provider reports as null (the API says absent, never null)", async () => {
+    const reader = providerReader(
+      fake({ fetchUTxOs: async () => [utxo("aa".repeat(32), 0, { scriptHash: null, plutusData: null })] }),
+    );
+    const [out] = await reader.outputsOf("aa".repeat(32));
+    expect(out!.output).not.toHaveProperty("scriptHash");
+    expect(out!.output).not.toHaveProperty("plutusData");
+    expect(JSON.parse(JSON.stringify(out))).toEqual(out);
+  });
+
   it("answers null when nobody holds the asset, or only a zero balance does", async () => {
     expect(await providerReader(fake({ fetchAssetAddresses: async () => [] })).utxoHolding("x")).toBeNull();
     const zero = fake({ fetchAssetAddresses: async () => [{ address: "addr_test1holder", quantity: "0" }] });

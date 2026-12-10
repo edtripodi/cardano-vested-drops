@@ -16,8 +16,8 @@ function toChainUtxo({ input, output }: UTxO): ChainUtxo {
     output: {
       address: output.address,
       amount: output.amount.map(({ unit, quantity }) => ({ unit, quantity })),
-      ...(output.plutusData === undefined ? {} : { plutusData: output.plutusData }),
-      ...(output.scriptHash === undefined ? {} : { scriptHash: output.scriptHash }),
+      ...(output.plutusData ? { plutusData: output.plutusData } : {}),
+      ...(output.scriptHash ? { scriptHash: output.scriptHash } : {}),
     },
   };
 }
