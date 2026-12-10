@@ -1,5 +1,5 @@
 import { Trie } from "@aiken-lang/merkle-patricia-forestry";
-import { hexToBytes, mConStr0, mConStr1, mConStr2 } from "@meshsdk/core";
+import { deserializeDatum, hexToBytes, mConStr0, mConStr1, mConStr2 } from "@meshsdk/core";
 import blake2b from "blake2b";
 
 // Data shapes shared with the on-chain `campaign` validator (see spec/vested-drops.md).
@@ -177,6 +177,128 @@ export const feeSettingsData = (s: FeeSettingsInput) =>
 
 /** `SettingsDatum { current: FeeSettings, next: None, next_apply: None }`. */
 export const settingsDatumData = (s: FeeSettingsInput) => mConStr0([feeSettingsData(s), none(), none()]);
+
+// ----- Reading datums back -----
+
+export class DatumDecodeError extends Error {
+  constructor(what: string) {
+    super(`Malformed datum: ${what}`);
+    this.name = "DatumDecodeError";
+  }
+}
+
+type Node = Record<string, unknown>;
+
+const isNode = (v: unknown): v is Node => typeof v === "object" && v !== null;
+
+/** The constructor index Mesh puts under `constructor`, which a `Record` types as `Function`. */
+const alternativeOf = (v: unknown): unknown => (isNode(v) ? (v as { constructor: unknown }).constructor : undefined);
+
+function bad(what: string): never {
+  throw new DatumDecodeError(what);
+}
+
+function parseDatum(cbor: string): unknown {
+  try {
+    return deserializeDatum(cbor);
+  } catch {
+    return bad("not a Plutus datum");
+  }
+}
+
+/** The fields of a constructor with this alternative and exactly this many fields. */
+function constr(v: unknown, alternative: number, size: number, what: string): unknown[] {
+  if (alternativeOf(v) !== BigInt(alternative) || !isNode(v) || !Array.isArray(v.fields) || v.fields.length !== size) {
+    bad(what);
+  }
+  return (v as Node).fields as unknown[];
+}
+
+function bytes(v: unknown, what: string, accepts: (length: number) => boolean = () => true): string {
+  if (!isNode(v) || typeof v.bytes !== "string" || !/^([0-9a-f]{2})*$/.test(v.bytes) || !accepts(v.bytes.length / 2)) {
+    bad(what);
+  }
+  return (v as { bytes: string }).bytes;
+}
+
+function int(v: unknown, what: string): bigint {
+  if (!isNode(v) || typeof v.int !== "bigint" || v.int < 0n) bad(what);
+  return (v as { int: bigint }).int;
+}
+
+/** A non-negative integer that a JavaScript number holds exactly. */
+function safeInt(v: unknown, what: string): number {
+  const n = int(v, what);
+  if (n > BigInt(Number.MAX_SAFE_INTEGER)) bad(what);
+  return Number(n);
+}
+
+function credential(v: unknown, what: string): Credential {
+  const alternative = alternativeOf(v);
+  if (alternative !== 0n && alternative !== 1n) bad(what);
+  const [hash] = constr(v, Number(alternative), 1, what);
+  return { kind: alternative === 0n ? "key" : "script", hash: bytes(hash, what, (n) => n === 28) };
+}
+
+function bundle(v: unknown, what: string): Bundle {
+  if (!isNode(v) || !Array.isArray(v.list)) bad(what);
+  return ((v as { list: unknown[] }).list).map((entry) => {
+    const [policy, name, total] = constr(entry, 0, 3, what);
+    return {
+      policy: bytes(policy, what, (n) => n === 0 || n === 28),
+      name: bytes(name, what, (n) => n <= 32),
+      total: int(total, what),
+    };
+  });
+}
+
+/** The campaign datum a `campaignDatumData` call wrote; anything else throws `DatumDecodeError`. */
+export function decodeCampaignDatum(cbor: string): CampaignDatum {
+  const f = constr(parseDatum(cbor), 0, 10, "campaign datum");
+  return {
+    root: bytes(f[0], "root", (n) => n === 32),
+    authority: credential(f[1], "authority"),
+    durationMs: safeInt(f[2], "duration"),
+    graceMs: safeInt(f[3], "grace"),
+    claimDeadlineMs: safeInt(f[4], "claim deadline"),
+    maxRangeWidthMs: safeInt(f[5], "range width"),
+    reserve: int(f[6], "reserve"),
+    allocated: bundle(f[7], "allocated"),
+    leaves: safeInt(f[8], "leaves"),
+    maxClaimsPerTx: safeInt(f[9], "claims per transaction"),
+  };
+}
+
+/**
+ * Who a vesting position belongs to and who locked it. The whole shape is
+ * checked, but only these two fields are returned: they are what the relayer
+ * needs to tell which leaf a claim consumed.
+ */
+export function decodeVestingDatum(cbor: string): { beneficiary: Credential; locker: Credential } {
+  const f = constr(parseDatum(cbor), 0, 6, "vesting datum");
+  bundle(f[2], "vesting bundle");
+  safeInt(f[3], "start");
+  safeInt(f[4], "end");
+  safeInt(f[5], "recovery");
+  return { beneficiary: credential(f[0], "beneficiary"), locker: credential(f[1], "locker") };
+}
+
+/**
+ * The `current` fees of a Settings datum and the credential that receives them.
+ * The fee address must have no stake part: that is the only address the
+ * campaign validator pays to.
+ */
+export function decodeSettingsDatum(cbor: string): FeeSettingsInput {
+  const [current] = constr(parseDatum(cbor), 0, 3, "settings datum");
+  const [creationFee, claimFee, address] = constr(current, 0, 3, "settings fees");
+  const [payment, stake] = constr(address, 0, 2, "fee address");
+  constr(stake, 1, 0, "fee address stake part");
+  return {
+    creationFee: int(creationFee, "creation fee"),
+    claimFee: int(claimFee, "claim fee"),
+    feeAddress: credential(payment, "fee address"),
+  };
+}
 
 // ----- The allocation tree -----
 
