@@ -39,3 +39,6 @@ docs/
 # The frontend's own settings. Only .env.example is versioned.
 frontend/.env
 frontend/.vitest/
+
+# Campaign files of the relayer: they list every beneficiary.
+relayer/campaigns/*.json
