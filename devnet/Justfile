@@ -16,6 +16,9 @@
 #               (INDEXER_URL / INDEXER_PORT / YACI_ADMIN_URL). Off-chain
 #               components read those and connect automatically.
 
+# Yaci Store port. 8080 (the Yaci default) is often taken by other local services.
+export YACI_STORE_PORT := env("YACI_STORE_PORT", "18080")
+
 build:
     @echo "Nothing to build — Yaci DevKit is a runtime devnet."
     @echo "Run 'just test' for an integration test or 'just dev' for a persistent devnet."

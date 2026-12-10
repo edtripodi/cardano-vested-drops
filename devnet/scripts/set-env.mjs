@@ -21,9 +21,10 @@ const clear = process.argv.includes("--clear");
 // Standard local Yaci DevKit endpoints (see ./README.md and the devkit docs).
 // INDEXER_URL / INDEXER_PORT are the contract's connection keys; YACI_ADMIN_URL
 // is an extra key Yaci adds for its faucet/topup admin API.
+const storePort = process.env.YACI_STORE_PORT || "8080";
 const SET = {
-  INDEXER_URL: "http://localhost:8080/api/v1/",
-  INDEXER_PORT: "8080",
+  INDEXER_URL: `http://localhost:${storePort}/api/v1/`,
+  INDEXER_PORT: storePort,
   YACI_ADMIN_URL: "http://localhost:10000",
 };
 

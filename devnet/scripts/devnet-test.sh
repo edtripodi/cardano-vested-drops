@@ -16,7 +16,11 @@
 # contract). Yaci DevKit supports Linux x64 and macOS arm64 (not Windows).
 set -eu
 
-API_URL="http://localhost:8080/api/v1/"
+# Yaci Store port: export YACI_STORE_PORT to avoid a clash with another local service
+# (the env var is read by yaci-cli itself and by scripts/set-env.mjs).
+YACI_STORE_PORT="${YACI_STORE_PORT:-8080}"
+export YACI_STORE_PORT
+API_URL="http://localhost:${YACI_STORE_PORT}/api/v1/"
 LOG=".yaci-devnet.log"
 # Written by the npm `yaci-devkit` wrapper; a later `yaci-devkit` run kills the
 # PID it names.
