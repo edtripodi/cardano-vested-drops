@@ -17,5 +17,13 @@ build: _off-chain _install
 test: _off-chain _install
     @npm run --silent test
 
+# Serve the API (needs relayer/.env; see .env.example).
+start: _off-chain _install
+    @npm run --silent start
+
+# Same, restarting when the code changes.
+dev: _off-chain _install
+    npm run dev
+
 clean:
     @rm -rf dist node_modules

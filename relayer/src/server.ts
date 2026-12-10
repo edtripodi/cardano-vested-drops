@@ -1,0 +1,47 @@
+import { serve } from "@hono/node-server";
+import { getConnInfo } from "@hono/node-server/conninfo";
+
+import { createApp } from "./app.js";
+import type { ChainReader } from "./chain.js";
+import type { Config } from "./config.js";
+import { clientAddress } from "./rate-limit.js";
+import type { CampaignStore } from "./registry.js";
+import { Relayer } from "./service.js";
+
+export type ServerOptions = {
+  config: Config;
+  store: CampaignStore;
+  reader: ChainReader;
+  now?: () => number;
+  /** Receives one line per request and per unexpected failure. */
+  log?: (line: string) => void;
+};
+
+/** Start listening. Resolves with the address and port actually bound (the system chooses the port for 0). */
+export function startServer({ config, store, reader, now = Date.now, log = console.log }: ServerOptions) {
+  const relayer = new Relayer({ store, reader, now });
+  const app = createApp(relayer, {
+    log,
+    requestLog: log,
+    allowedOrigin: config.allowedOrigin,
+    limit: {
+      perMinute: config.rateLimitPerMinute,
+      now,
+      addressOf: (c) =>
+        clientAddress(getConnInfo(c).remote.address ?? "unknown", c.req.header("x-forwarded-for"), config.trustedProxy),
+    },
+  });
+  return new Promise<{ port: number; address: string; close: () => Promise<void> }>((resolve) => {
+    const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) =>
+      resolve({
+        port: info.port,
+        address: info.address,
+        close: () =>
+          new Promise<void>((done) => {
+            server.close(() => done());
+            if ("closeAllConnections" in server) server.closeAllConnections();
+          }),
+      }),
+    );
+  });
+}

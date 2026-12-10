@@ -1,6 +1,7 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 
 import { ApiError } from "./errors.js";
+import { RateLimiter } from "./rate-limit.js";
 import type { Relayer } from "./service.js";
 
 const POLICY_ID = /^[0-9a-f]{56}$/;
@@ -10,13 +11,46 @@ const policyOf = (value: string): string => {
   return value;
 };
 
+export type AppOptions = {
+  /** Receives the kind of an unexpected failure, never its message, which may carry a provider URL or key. */
+  log?: (line: string) => void;
+  /** Receives `METHOD /path status` of each request: no query, no headers, no body. */
+  requestLog?: (line: string) => void;
+  /** The one origin whose browsers may read the API. */
+  allowedOrigin?: string | null;
+  limit?: { perMinute: number; now: () => number; addressOf: (c: Context) => string; maxClients?: number };
+};
+
+const MAX_CLIENTS = 10_000;
+
 /**
  * The HTTP face of the relayer: spec/api.md. The routes only read the request
- * and hand it to `Relayer`; the logic is there. `log` receives the kind of an
- * unexpected failure, never its message, which may carry a provider URL or key.
+ * and hand it to `Relayer`; the logic is there.
  */
-export function createApp(relayer: Relayer, log: (line: string) => void = console.error): Hono {
+export function createApp(relayer: Relayer, options: AppOptions = {}): Hono {
+  const { log = console.error, requestLog, allowedOrigin = null, limit } = options;
+  const limiter = limit && new RateLimiter(limit.perMinute, limit.now, limit.maxClients ?? MAX_CLIENTS);
   const app = new Hono();
+
+  app.use("*", async (c, next) => {
+    await next();
+    requestLog?.(`${c.req.method} ${c.req.path} ${c.res.status}`);
+  });
+  app.use("*", async (c, next) => {
+    if (allowedOrigin !== null) {
+      c.header("Vary", "Origin");
+      if (c.req.header("origin") === allowedOrigin) c.header("Access-Control-Allow-Origin", allowedOrigin);
+    }
+    await next();
+  });
+  app.use("*", async (c, next) => {
+    const verdict = limiter?.check(limit!.addressOf(c));
+    if (verdict !== undefined && !verdict.allowed) {
+      c.header("Retry-After", String(verdict.retryAfterSeconds));
+      return c.json(new ApiError("RATE_LIMITED").body(), 429);
+    }
+    await next();
+  });
 
   app.get("/v1/health", async (c) => c.json(await relayer.health()));
   app.get("/v1/campaigns", async (c) => c.json(await relayer.campaigns()));

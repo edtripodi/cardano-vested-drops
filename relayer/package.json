@@ -5,6 +5,8 @@
   "description": "Read-only relayer for cardano-vested-drops: serves campaign allocations and fresh claim proofs",
   "type": "module",
   "scripts": {
+    "start": "tsx src/main.ts",
+    "dev": "tsx watch src/main.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"

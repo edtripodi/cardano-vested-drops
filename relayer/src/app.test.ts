@@ -109,7 +109,7 @@ describe("errors", () => {
           throw new Error("secret detail at https://provider.example/KEY123");
         },
       } as never,
-      (line) => lines.push(line),
+      { log: (line) => lines.push(line) },
     );
     const response = await broken.request("/v1/health");
     const text = await response.text();
@@ -118,5 +118,78 @@ describe("errors", () => {
     expect(text).not.toContain("KEY123");
     expect(text).not.toContain("provider.example");
     expect(lines).toEqual(["unexpected Error"]);
+  });
+});
+
+describe("rate limit", () => {
+  const limited = (perMinute: number, clock = { now: 0 }) =>
+    createApp(new Relayer({ store: storeOf([file]), reader: sim, now: () => 1_797_000_000_000 }), {
+      limit: { perMinute, now: () => clock.now, addressOf: (c) => c.req.header("x-test-client") ?? "anonymous" },
+    });
+  const from = (client: string) => ({ headers: { "x-test-client": client } });
+
+  it("answers the request after the quota with RATE_LIMITED and Retry-After", async () => {
+    const guarded = limited(2);
+    expect((await guarded.request("/v1/health", from("a"))).status).toBe(200);
+    expect((await guarded.request("/v1/health", from("a"))).status).toBe(200);
+    const refused = await guarded.request("/v1/health", from("a"));
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("60");
+    expect(await refused.json()).toEqual({ error: { code: "RATE_LIMITED", message: "Too many requests. Try again shortly." } });
+  });
+
+  it("counts every route, an unknown one included", async () => {
+    const guarded = limited(2);
+    await guarded.request("/v1/nothing", from("a"));
+    await guarded.request("/nothing", from("a"));
+    expect((await guarded.request("/v1/health", from("a"))).status).toBe(429);
+  });
+
+  it("keeps clients apart and lets one back in when the minute is over", async () => {
+    const clock = { now: 0 };
+    const guarded = limited(1, clock);
+    await guarded.request("/v1/health", from("a"));
+    expect((await guarded.request("/v1/health", from("a"))).status).toBe(429);
+    expect((await guarded.request("/v1/health", from("b"))).status).toBe(200);
+    clock.now = 60_000;
+    expect((await guarded.request("/v1/health", from("a"))).status).toBe(200);
+  });
+});
+
+describe("cross-origin reads", () => {
+  const withOrigin = (allowedOrigin: string | null) =>
+    createApp(new Relayer({ store: storeOf([file]), reader: sim, now: () => 1_797_000_000_000 }), { allowedOrigin });
+
+  it("allows the configured origin and no other", async () => {
+    const guarded = withOrigin("http://localhost:5173");
+    const ok = await guarded.request("/v1/health", { headers: { origin: "http://localhost:5173" } });
+    expect(ok.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
+    const other = await guarded.request("/v1/health", { headers: { origin: "https://evil.example" } });
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+    expect(other.headers.get("vary")).toBe("Origin");
+  });
+
+  it("allows nobody when no origin is configured", async () => {
+    const response = await withOrigin(null).request("/v1/health", { headers: { origin: "http://localhost:5173" } });
+    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("lets an error answer be read cross-origin too", async () => {
+    const guarded = withOrigin("http://localhost:5173");
+    const response = await guarded.request("/v1/nothing", { headers: { origin: "http://localhost:5173" } });
+    expect(response.status).toBe(404);
+    expect(response.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
+  });
+});
+
+describe("request log", () => {
+  it("writes method, path and status, and nothing of the query or the headers", async () => {
+    const lines: string[] = [];
+    const logged = createApp(new Relayer({ store: storeOf([file]), reader: sim, now: () => 1_797_000_000_000 }), {
+      requestLog: (line) => lines.push(line),
+    });
+    await logged.request(`/v1/campaigns/${campaign.policyId}/claim-plan?beneficiary=${A}`, { headers: { authorization: "Bearer SECRET" } });
+    await logged.request("/v1/nothing");
+    expect(lines).toEqual([`GET /v1/campaigns/${campaign.policyId}/claim-plan 200`, "GET /v1/nothing 404"]);
   });
 });
