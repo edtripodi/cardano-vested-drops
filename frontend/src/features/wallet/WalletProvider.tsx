@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 import type { WalletAdapter } from './adapter'
+import { forgetWallet, rememberWallet, rememberedWallet } from './remembered'
 import { initialWallet, walletReducer, type WalletState } from './wallet-reducer'
 
 type WalletApi = { wallet: WalletState; connect: (name: string) => void; disconnect: () => void }
@@ -12,6 +13,7 @@ const REDETECT_MS = [500, 1500]
 export function WalletProvider({ adapter, children }: { adapter: WalletAdapter; children: ReactNode }) {
   const [wallet, dispatch] = useReducer(walletReducer, initialWallet)
   const attempt = useRef(0)
+  const resumed = useRef(false)
 
   useEffect(() => {
     const detect = () => dispatch({ type: 'detected', names: adapter.detect() })
@@ -26,18 +28,36 @@ export function WalletProvider({ adapter, children }: { adapter: WalletAdapter; 
       dispatch({ type: 'connect', name })
       adapter.connect(name).then(
         ({ address, networkId }) => {
-          if (attempt.current === mine) dispatch({ type: 'connected', address, networkId })
+          if (attempt.current !== mine) return
+          rememberWallet(name)
+          dispatch({ type: 'connected', address, networkId })
         },
         () => {
-          if (attempt.current === mine) dispatch({ type: 'connect-failed' })
+          if (attempt.current !== mine) return
+          forgetWallet()
+          dispatch({ type: 'connect-failed' })
         },
       )
     },
     [adapter],
   )
 
+  // After a reload, bring back the wallet the user connected, but only if it already authorized this
+  // site: the extension then answers without asking anything.
+  useEffect(() => {
+    if (resumed.current || wallet.status !== 'disconnected') return
+    const name = rememberedWallet()
+    if (name === null || !wallet.available.includes(name)) return
+    resumed.current = true
+    adapter.isAuthorized?.(name).then(
+      (authorized) => (authorized ? connect(name) : forgetWallet()),
+      forgetWallet,
+    )
+  }, [adapter, wallet, connect])
+
   const disconnect = useCallback(() => {
     attempt.current++
+    forgetWallet()
     adapter.disconnect?.()
     dispatch({ type: 'disconnect' })
   }, [adapter])

@@ -16,9 +16,13 @@ const BY_CODE: Record<string, ClaimFailure> = {
   NETWORK: 'unavailable',
 }
 
+// Library codes are SHOUTING_SNAKE_CASE constants. Anything else could carry data, so it is dropped.
+const CODE_SHAPE = /^[A-Z][A-Z0-9_]{2,39}$/
+
 /** What went wrong, from whatever the planning, building, signing or submitting threw. Never carries the original message. */
 export function classify(error: unknown): ClaimError {
   if (error instanceof ClaimError) return error
   const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined
-  return new ClaimError(typeof code === 'string' ? (BY_CODE[code] ?? 'unknown') : 'unknown')
+  const reason = typeof code === 'string' ? (BY_CODE[code] ?? 'unknown') : 'unknown'
+  return reason === 'unknown' && typeof code === 'string' && CODE_SHAPE.test(code) ? new ClaimError(reason, undefined, code) : new ClaimError(reason)
 }

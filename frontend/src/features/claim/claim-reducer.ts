@@ -8,14 +8,14 @@ export type ClaimState =
   | { status: 'idle' }
   | { status: Stage; attempt: 1 | 2 }
   | { status: 'confirmed'; txHash: string }
-  | { status: 'failed'; reason: ClaimFailure; txHash?: string }
+  | { status: 'failed'; reason: ClaimFailure; txHash?: string; code?: string }
 
 export type ClaimEvent =
   | { type: 'start' }
   | { type: 'stage'; stage: Stage }
   | { type: 'retry' }
   | { type: 'confirmed'; txHash: string }
-  | { type: 'failed'; reason: ClaimFailure; txHash?: string }
+  | { type: 'failed'; reason: ClaimFailure; txHash?: string; code?: string }
   | { type: 'reset' }
 
 export const initialClaim: ClaimState = { status: 'idle' }
@@ -33,7 +33,7 @@ export function claimReducer(state: ClaimState, event: ClaimEvent): ClaimState {
     case 'confirmed':
       return state.status === 'confirming' ? { status: 'confirmed', txHash: event.txHash } : state
     case 'failed':
-      return isBusy(state) ? { status: 'failed', reason: event.reason, ...(event.txHash ? { txHash: event.txHash } : {}) } : state
+      return isBusy(state) ? { status: 'failed', reason: event.reason, ...(event.txHash ? { txHash: event.txHash } : {}), ...(event.code ? { code: event.code } : {}) } : state
     case 'reset':
       return isBusy(state) ? state : initialClaim
   }

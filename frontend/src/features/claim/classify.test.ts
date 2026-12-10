@@ -39,4 +39,15 @@ describe('classify', () => {
     expect(classify('text').reason).toBe('unknown')
     expect(classify(null).reason).toBe('unknown')
   })
+
+  it('keeps the code of an unclassified error, only when it looks like a code, never the message', () => {
+    const coded = classify(Object.assign(new Error('secret detail 4d3a'), { code: 'OUTPUT_BELOW_MIN_COIN' }))
+    expect(coded.reason).toBe('unknown')
+    expect(coded.code).toBe('OUTPUT_BELOW_MIN_COIN')
+    expect(JSON.stringify(coded)).not.toContain('secret')
+    expect(classify(Object.assign(new Error('x'), { code: 'has spaces and \n lines' })).code).toBeUndefined()
+    expect(classify(Object.assign(new Error('x'), { code: 'A'.repeat(60) })).code).toBeUndefined()
+    expect(classify(new Error('boom')).code).toBeUndefined()
+    expect(classify(Object.assign(new Error('x'), { code: 'SIGN_DECLINED' })).code).toBeUndefined()
+  })
 })

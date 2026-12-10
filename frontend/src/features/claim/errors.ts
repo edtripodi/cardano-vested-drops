@@ -16,6 +16,8 @@ export class ClaimError extends Error {
     readonly reason: ClaimFailure,
     /** Set once the transaction was handed to the wallet's submitter. */
     readonly txHash?: string,
+    /** The provider's or the library's error code (never its message), for an unclassified failure. */
+    readonly code?: string,
   ) {
     super(reason)
     this.name = 'ClaimError'

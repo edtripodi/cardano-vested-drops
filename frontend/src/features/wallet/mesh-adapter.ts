@@ -14,6 +14,10 @@ export const meshAdapter: WalletAdapter = {
     const names = Object.keys(injected).filter((key) => isWallet(injected[key]))
     return [...PREFERRED.filter((n) => names.includes(n)), ...names.filter((n) => !PREFERRED.includes(n)).sort()]
   },
+  isAuthorized: async (name) => {
+    const injected = (window as { cardano?: Record<string, { isEnabled?: () => Promise<boolean> }> }).cardano?.[name]
+    return (await injected?.isEnabled?.()) === true
+  },
   connect: async (name) => {
     const { BrowserWallet } = await import('@meshsdk/core')
     const wallet = await BrowserWallet.enable(name)

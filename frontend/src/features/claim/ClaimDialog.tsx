@@ -116,6 +116,7 @@ function Status({ state }: { state: ClaimState }) {
     return (
       <Notice tone="bad" title={failure.title} live="alert">
         <p>{failure.text}</p>
+        {state.code && <p className="muted small">Error code: {state.code}</p>}
         {state.txHash && (
           <p>
             Transaction <CopyValue value={state.txHash} what="transaction hash" />

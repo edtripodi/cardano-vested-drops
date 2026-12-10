@@ -172,6 +172,15 @@ describe('claim dialog: running a claim', () => {
     expect(s.control.engine.run).toHaveBeenCalledTimes(2)
   })
 
+  it('an unclassified failure shows its code, so it can be reported, and not the message', async () => {
+    const s = setup()
+    const d = await start(s)
+    await s.control.stage('building')
+    await s.control.fail(new ClaimError('unknown', undefined, 'OUTPUT_BELOW_MIN_COIN'))
+    const alert = await d.findByRole('alert')
+    expect(alert).toHaveTextContent(/error code: OUTPUT_BELOW_MIN_COIN/i)
+  })
+
   it('a transaction sent but not seen yet shows its hash and warns it may still go through', async () => {
     const s = setup()
     const d = await start(s)
