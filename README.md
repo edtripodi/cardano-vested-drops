@@ -118,7 +118,7 @@ Done: the campaign list is paged and searched on the server (four per page, a se
 
 ## Tried on preprod
 
-On 2026-12-10 the test-campaign flow was run once on preprod with a Lace wallet, before the modal replaced the page. Three transactions, all valid, checked against the chain:
+On 2026-12-10 the test-campaign flow was run on preprod with a Lace wallet: first from the page that the modal replaced (the table below), then from the modal itself (see after the list). Three transactions, all valid, checked against the chain:
 
 | Step | Transaction | Network fee | Cost to the wallet |
 |---|---|---|---|
@@ -128,6 +128,7 @@ On 2026-12-10 the test-campaign flow was run once on preprod with a Lace wallet,
 
 - The whole flow cost 11.547 ADA (a devnet run measured 11.545), of which 7 ADA stay locked (5 in the campaign, 2 in the vesting position) and 4.55 ADA are fees that do not come back. The form tells the user to have about 14 ADA. The wallet went from 4989.378564 to 4977.831724 test ADA.
 - The claim created a vesting position of 500 test tokens whose datum names the claiming wallet as beneficiary, and the relayer then served the campaign as `open` with 1 of 1 allocations claimed. A campaign made this way is reachable by its ID and is not in the list.
+- The second run, from the modal, made a campaign of 250 test tokens (`b4efee75a9ba8c80f2f8709d631946f1ff8297b8a1c03d73a124b3e0`) and claimed it in `02c486eed25b759dd79ac484dc70628ce16085d32d53cd5f714cd979880d0131` (valid, 0.598473 ADA network fee, 8991 bytes), which left a vesting position of 250 test tokens. The wallet went from 4977.831724 to 4966.285280 test ADA, 11.546 ADA for the three transactions, the same as the first run.
 
 Not done yet: profitability pitch PDF.
 
