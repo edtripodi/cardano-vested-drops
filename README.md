@@ -122,6 +122,16 @@ just -f off-chain/Justfile deploy claim           # claims all the leaves in one
 
 For other leaves, run `deploy campaign --fresh --leaf=<key hash|self|random>:<amount> --leaf=...` (at least two) in place of the `campaign` line. Then `just frontend` serves your campaign next to ours.
 
+## My positions and Wallets
+
+The app has two more pages. **Wallets** (`/wallets`) lists the CIP-30 wallets the browser has, connects and disconnects one, and links to install Lace or Eternl when none is found. **My positions** (`/me`) lists the vesting positions the connected wallet owns, shows how much has unlocked, and withdraws it with one signed transaction. The positions come from `GET /v1/positions/{beneficiary}` ([`spec/api.md`](spec/api.md)); how much can be withdrawn is worked out in the browser from the clock, using the same code the tests run.
+
+Three limits:
+
+- **The read is capped.** The relayer reads at most 1,000 outputs of the vesting address. Anyone can send outputs to a script address, so they can fill those 1,000 and push a position out of view. The answer then says `truncated: true`, and an empty list means "not seen", not "none".
+- **The ada reserve comes back last.** A position that stays after a partial withdrawal keeps all its ada, so it always meets the ledger minimum. That ada is paid out with the final withdrawal.
+- **No withdrawal for script beneficiaries.** A position whose beneficiary is a script is listed, but the app cannot withdraw from it: that needs the script's own authorisation.
+
 ## Layout
 
 ```
@@ -135,7 +145,7 @@ spec/        Protocol specification
 
 ## Security
 
-The validator went through two internal reviews, and every defence has a negative test (about 90 unit checks plus end-to-end rejection cases on a real devnet). The tests were checked against single-defence mutations: none survived. Findings, fixes and the assumptions left documented are in [`spec/vested-drops.md`](spec/vested-drops.md) §7. Not covered: vesting positions whose beneficiary is a script, and trees with a single leaf or none.
+The validator went through two internal reviews, and every defence has a negative test (about 90 unit checks plus end-to-end rejection cases on a real devnet). The tests were checked against single-defence mutations: none survived. Findings, fixes and the assumptions left documented are in [`spec/vested-drops.md`](spec/vested-drops.md) §7. Not covered: withdrawing from vesting positions whose beneficiary is a script, and trees with a single leaf or none.
 
 ## Risks
 
@@ -154,6 +164,8 @@ Done: spec, validator and tests, MeshJS bindings, end-to-end tests on devnet, pr
 Done: the claim frontend (`frontend/`, run with `just frontend`): wallet connection, campaign screens and the claim itself, which verifies the relayer's plan before signing. A claim was signed with a real wallet on preprod, and the browser E2E covers it on devnet.
 
 Done: a test-campaign flow for any preprod wallet, a modal (a drawer on narrow screens) opened from the campaign list at `/sponsor/new`: it mints a test token with the wallet's own key, creates a campaign with the wallet as sponsor and only recipient, and registers the leaves with the relayer, so anyone can try create-then-claim. The browser E2E covers it on devnet.
+
+Done: the **My positions** page (list, unlocked amount, withdraw, tested end to end on devnet) and the **Wallets** page (connect, disconnect, install links; also tested in a browser on devnet and with a real Lace). See [My positions and Wallets](#my-positions-and-wallets). A withdrawal signed with a real wallet on preprod has not been run.
 
 Done: the campaign list is paged and searched on the server (four per page, a search box by name or campaign ID), the campaign card is a full-width row on wide screens, and the pages use 90 % of the viewport width. The campaign page folds its details on narrow screens so that a key screen fits without vertical scrolling.
 
@@ -182,7 +194,7 @@ A service specified in [`spec/api.md`](spec/api.md). It never signs and holds no
 - State is derived from the chain, not stored. A campaign whose chain state cannot be reconciled with its tree is reported `out-of-sync` and no plan is served for it. The validator does not limit the outputs of a transaction, so only vesting outputs that follow the campaign continuation and reproduce its root are counted; extra outputs cannot freeze a campaign.
 - `POST /v1/campaigns` takes a campaign file (at most 64 KiB and 20 leaves) and keeps it only if the campaign is on the chain, built on this deployment's Settings and vesting script, and holds the root of exactly those leaves. Registered campaigns are served by policy ID, are not listed, are capped in number, and live in `relayer/uploads/` (git-ignored). `GET /v1/deployment` gives a client what it needs to build one.
 - `GET /v1/campaigns` is paged and searchable on the server: `limit` (1 to 50, default 20), `offset` and `q` (policy ID or asset name, up to 64 printable characters). It answers `totalCampaigns` too, and reads from the chain only the campaigns of the page.
-- `GET /v1/health`, `/v1/campaigns`, `/v1/campaigns/{policyId}`, `.../allocations`, `.../claim-plan`, and `GET /v1/chain/*` (ten allowlisted provider routes, each segment validated, the query rebuilt, nothing of the client's headers forwarded, redirects not followed, answers limited to 200 or 404 JSON of at most 5 MB).
+- `GET /v1/health`, `/v1/campaigns`, `/v1/campaigns/{policyId}`, `.../allocations`, `.../claim-plan`, `GET /v1/positions/{beneficiary}` (a page of the vesting positions of a payment-key hash, read from the vesting address at most once in 10 seconds), and `GET /v1/chain/*` (ten allowlisted provider routes, each segment validated, the query rebuilt, nothing of the client's headers forwarded, redirects not followed, answers limited to 200 or 404 JSON of at most 5 MB).
 - Per-client rate limit; the client is the socket address, and `X-Forwarded-For` is read only with `TRUSTED_PROXY=1`. Cross-origin reads for one configured origin. The request log holds method, path and status only.
 - Configuration is validated at start and never printed. Copy `relayer/.env.example` to `relayer/.env` (git-ignored) and set the key of your provider (see [Chain provider](#chain-provider)). `relayer/campaigns/` already holds the demo campaign and takes one `<policy id>.json` per campaign. Then:
 

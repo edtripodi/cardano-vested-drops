@@ -49,3 +49,6 @@ relayer/campaigns/*.json
 
 # Campaigns registered through the relayer API
 relayer/uploads/
+
+# Reports of the code-metrics and mutation tools
+.metrics/
