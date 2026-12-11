@@ -140,6 +140,7 @@ The validator went through two internal reviews, and every defence has a negativ
 ## Risks
 
 - ContractsLibrary and the Aiken MPF library are previews and unaudited; script hashes may change in any 0.x release. Versions are pinned.
+- `npm audit` reports 13 findings (none critical, 2 high; 7 of them in what ships). None has a fix we can apply: the high and moderate ones sit under Mesh 2.0.1's UTxO RPC client (`undici`, `@fastify/busboy`), which this project never calls (it reads the chain through Mesh's Blockfrost or Koios provider), and the low ones in the browser build's crypto polyfill (`elliptic`). Mesh and ContractsLibrary versions are pinned together, so they are not bumped for this.
 - This project has not been audited. It runs on preprod only and must not be used with real funds.
 - A claim cannot be reverted and a created vesting position cannot be revoked.
 - Whatever is not claimed before the deadline is swept back to the sponsor.
