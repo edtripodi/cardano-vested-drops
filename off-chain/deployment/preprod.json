@@ -96,7 +96,11 @@
       "2500",
       "1000"
     ],
-    "claimed": []
+    "claimed": [
+      0,
+      1,
+      2
+    ]
   },
   "refscript": {
     "txHash": "82f7c0f4f1a98b2050e636c58e0aa40f28d18c4690d7d17b0ad404478e7e34aa",
