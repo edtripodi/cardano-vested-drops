@@ -279,6 +279,8 @@ footer { border-top: var(--hairline) solid var(--border); background: var(--surf
 .pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s-16); }
 @media (max-width: 47.9375em) {
   .card.link .hide-narrow { display: none; }
+  /* The campaign ID is what tells two links apart: out of sight on a phone, but still in the link's name. */
+  .card.link .sr-narrow { position: absolute; width: 0.0625rem; height: 0.0625rem; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .card.link { gap: var(--s-8); padding: var(--s-8) var(--s-16); }
   .card.link .card-head { flex-wrap: nowrap; align-items: center; }
   .card.link h2 { font-size: var(--fs-base); }

@@ -16,7 +16,7 @@ export function CampaignCard({ campaign }: { campaign: Summary }) {
           <h2>{campaignTitle(campaign.balance.assets)}</h2>
           <StatusBadge status={campaign.status} />
         </span>
-        <p className="mono muted hide-narrow" title={campaign.policyId}>
+        <p className="mono muted sr-narrow" title={campaign.policyId}>
           {shorten(campaign.policyId, 10, 6)}
         </p>
       </span>
