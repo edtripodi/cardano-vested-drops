@@ -36,6 +36,10 @@ describe('classify', () => {
       ['the CIP-30 info', { code: 2, info: 'All inputs are spent.' }],
       ['a nested cause', new Error('wrapped', { cause: new Error('all inputs are spent') })],
       ['a string', 'All inputs are spent'],
+      [
+        'the ledger rule, as Lace relayed it (2026-12-11, preprod)',
+        { code: 2, info: 'BAD_REQUEST ({"error":"Bad Request","message":"{\\"error\\":[\\"ConwayUtxowFailure (UtxoFailure (BadInputsUTxO (NonEmptySet (fromList [TxIn (TxId {unTxId = SafeHash \\\\\\"00\\\\\\"}) (TxIx {unTxIx = 2})]))))\\"]}"})' },
+      ],
     ])('is wallet-out-of-sync, from %s', (_, cause) => {
       const failure = classify(submitFailed(cause))
       expect(failure.reason).toBe('wallet-out-of-sync')

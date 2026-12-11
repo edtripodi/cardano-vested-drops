@@ -20,9 +20,10 @@ const BY_CODE: Record<string, ClaimFailure> = {
 const CODE_SHAPE = /^[A-Z][A-Z0-9_]{2,39}$/
 
 // Mesh turns any error of a wallet's submitter into SUBMIT_FAILED and keeps the wallet's own in `cause`.
-// Lace answers with this text when the transaction spends outputs the chain does not have: ones of an
-// earlier transaction of its own that never landed. Only a fixed reason leaves here, never the text.
-const MISSING_INPUTS = /all inputs are spent/i
+// Lace answers with one of these texts when the transaction spends outputs the chain does not have: ones of
+// an earlier transaction of its own that never landed (its own wording, or the ledger rule it relays).
+// Only a fixed reason leaves here, never the text.
+const MISSING_INPUTS = /all inputs are spent|BadInputsUTxO/i
 const CAUSE_DEPTH = 3
 
 function missingInputs(error: unknown, depth = 0): boolean {
