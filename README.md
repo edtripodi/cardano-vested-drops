@@ -31,8 +31,8 @@ Recorded in [`off-chain/deployment/preprod.json`](off-chain/deployment/preprod.j
 | Settings (ContractsLibrary) policy ID | `2a8520c91f4b12cd7338c79404afde150bcdfabb6b8703d9fd7abbaa` |
 | Settings address | `addr_test1wq4g2gxfra939ntn8rregp90mc2shn06hd4cwq7el4ath2swf48vx` |
 | Fees | 2 ada per campaign, 0.5 ada per claim (ceilings 10 and 2 ada) |
-| Demo campaign policy ID (= `campaign` script hash) | `5c802b038bd7ebbce98bda1e45f67e0249de4c5b417d4de454e9f347` |
-| Demo campaign address | `addr_test1wpwgq2cr30t7h08f30dpu30k0cpynhjvtdqh6n0y2n5lx3c8qqqws` |
+| Demo campaign policy ID (= `campaign` script hash) | `4bc0771cbe3bd41155a274610acdced5dbfd8cf4ec9b3d00264e7c57` |
+| Demo campaign address | `addr_test1wp9uqacuhcaagy245f6xzzkdem2ahlvv7nkfk0gqye88c4cwk48xl` |
 | Vesting address (ContractsLibrary `linear_vesting`) | `addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq` |
 | Vesting script hash | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
 | Test token `VDROP` policy ID (native script) | `17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f` |
@@ -43,11 +43,11 @@ Transactions of the demo run:
 |---|---|
 | Settings launch | `3e9e82437cd282560ddde656adc95c85645a591adff2577ef111fabbe0236a3e` |
 | `VDROP` mint | `87f2a636cdd24ff8549f79ed52b366029cc0515346dcfac6c484574d180040fa` |
-| Campaign creation (3 leaves, 30-day claim window) | `5fc8242f87e230d41bbfd8cbd88e413d8fe4aea1afb88f28cab02f328bd5c765` |
-| Reference script for the campaign | `82f7c0f4f1a98b2050e636c58e0aa40f28d18c4690d7d17b0ad404478e7e34aa` |
+| Campaign creation (2 leaves, 30-day claim window) | `8770aa4a92516f75c1fec8227fcaa2a2d230d131e7356ea10cfe41586dbe4967` |
+| Reference script for the campaign | `1dedcb09565efe4ce156a26057f91da19778d3188950b4bf8bca578eb970d1f3` |
 | Batched claim of 3 leaves (2,204 bytes), run on an earlier demo campaign of the same script | the three resulting positions sit at the vesting address above |
 
-The campaign script hash depends on its seed UTxO, so each campaign has its own address and its own reference script. The demo campaign's claim deadline is 2027-01-10 02:47 UTC.
+The campaign script hash depends on its seed UTxO, so each campaign has its own address and its own reference script. The demo campaign's claim deadline is 2027-01-10 22:57 UTC.
 
 ## Measured budget
 

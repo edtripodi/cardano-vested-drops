@@ -2,8 +2,8 @@
   "ref": {
     "tokenName": "7665737465642d64726f702d64656d6f",
     "seed": {
-      "txHash": "4f1858a111734fe1bf23b6a33f974db4c29abf66e4d38b6d8c2a421fe80ad7ff",
-      "outputIndex": 1
+      "txHash": "aadbd8ac5b90688a17a8ed77bc8acf90db349b2c71e1359f2845a66583d6699d",
+      "outputIndex": 4
     }
   },
   "deps": {
@@ -14,7 +14,7 @@
     "maxClaimFee": "2000000"
   },
   "scriptRef": {
-    "txHash": "82f7c0f4f1a98b2050e636c58e0aa40f28d18c4690d7d17b0ad404478e7e34aa",
+    "txHash": "1dedcb09565efe4ce156a26057f91da19778d3188950b4bf8bca578eb970d1f3",
     "outputIndex": 0
   },
   "leaves": [
@@ -30,16 +30,6 @@
     },
     {
       "beneficiary": "key:189dc2dd83fb8b455d3f8577e859d4450f1b633a4f5878d351b0ac55",
-      "bundle": [
-        {
-          "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
-          "name": "5644524f50",
-          "total": "2500"
-        }
-      ]
-    },
-    {
-      "beneficiary": "key:8eb2fba156e3c5dd9ff012dee42163d4867fa76b2275a5409028f126",
       "bundle": [
         {
           "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",

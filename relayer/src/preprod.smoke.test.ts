@@ -43,7 +43,7 @@ describe.skipIf(KEY === undefined || KEY === "")("the demo campaign on preprod",
     const state = await syncCampaign(file, reader);
     expect(state.kind).toBe("synced");
     if (state.kind === "synced") {
-      expect(state.claimed.size).toBeLessThanOrEqual(3);
+      expect(state.claimed.size).toBeLessThanOrEqual(file.leaves.length);
       expect(state.datum.root).toBe(state.tree.root);
     } else {
       throw new Error(`out of sync: ${state.reason}`);
@@ -54,7 +54,7 @@ describe.skipIf(KEY === undefined || KEY === "")("the demo campaign on preprod",
     const relayer = new Relayer({ store: storeOf([file]), reader, now: () => Date.now() });
     const state = await syncCampaign(file, reader);
     const [summary] = (await relayer.campaigns()).campaigns;
-    expect(summary).toMatchObject({ status: "open", leavesTotal: 3, leavesClaimed: state.kind === "synced" ? state.claimed.size : -1 });
+    expect(summary).toMatchObject({ status: "open", leavesTotal: file.leaves.length, leavesClaimed: state.kind === "synced" ? state.claimed.size : -1 });
     const detail = await relayer.campaign(file.policyId);
     expect(detail.settings.feeAddress).toMatch(/^addr_test1/);
   }, 120_000);

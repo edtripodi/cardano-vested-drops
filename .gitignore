@@ -45,7 +45,7 @@ frontend/.vitest/
 # Campaign files of the relayer: they list every beneficiary. Only the public demo
 # campaign on preprod is versioned, so a fresh clone has one to list.
 relayer/campaigns/*.json
-!relayer/campaigns/5c802b038bd7ebbce98bda1e45f67e0249de4c5b417d4de454e9f347.json
+!relayer/campaigns/4bc0771cbe3bd41155a274610acdced5dbfd8cf4ec9b3d00264e7c57.json
 
 # Campaigns registered through the relayer API
 relayer/uploads/

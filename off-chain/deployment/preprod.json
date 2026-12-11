@@ -72,38 +72,66 @@
         "txHash": "4f1858a111734fe1bf23b6a33f974db4c29abf66e4d38b6d8c2a421fe80ad7ff",
         "outputIndex": 0
       }
+    },
+    {
+      "campaign": {
+        "txHash": "5fc8242f87e230d41bbfd8cbd88e413d8fe4aea1afb88f28cab02f328bd5c765",
+        "ref": {
+          "tokenName": "7665737465642d64726f702d64656d6f",
+          "seed": {
+            "txHash": "4f1858a111734fe1bf23b6a33f974db4c29abf66e4d38b6d8c2a421fe80ad7ff",
+            "outputIndex": 1
+          }
+        },
+        "policyId": "5c802b038bd7ebbce98bda1e45f67e0249de4c5b417d4de454e9f347",
+        "address": "addr_test1wpwgq2cr30t7h08f30dpu30k0cpynhjvtdqh6n0y2n5lx3c8qqqws",
+        "claimDeadlineMs": 1799549253552,
+        "beneficiaries": [
+          "4d3a23efb5d87cce8d60a1b562536e5f64734b7893d89c84dbc04baf",
+          "189dc2dd83fb8b455d3f8577e859d4450f1b633a4f5878d351b0ac55",
+          "8eb2fba156e3c5dd9ff012dee42163d4867fa76b2275a5409028f126"
+        ],
+        "totals": [
+          "1200",
+          "2500",
+          "1000"
+        ],
+        "claimed": [
+          0,
+          1,
+          2
+        ]
+      },
+      "refscript": {
+        "txHash": "82f7c0f4f1a98b2050e636c58e0aa40f28d18c4690d7d17b0ad404478e7e34aa",
+        "outputIndex": 0
+      }
     }
   ],
   "campaign": {
-    "txHash": "5fc8242f87e230d41bbfd8cbd88e413d8fe4aea1afb88f28cab02f328bd5c765",
+    "txHash": "8770aa4a92516f75c1fec8227fcaa2a2d230d131e7356ea10cfe41586dbe4967",
     "ref": {
       "tokenName": "7665737465642d64726f702d64656d6f",
       "seed": {
-        "txHash": "4f1858a111734fe1bf23b6a33f974db4c29abf66e4d38b6d8c2a421fe80ad7ff",
-        "outputIndex": 1
+        "txHash": "aadbd8ac5b90688a17a8ed77bc8acf90db349b2c71e1359f2845a66583d6699d",
+        "outputIndex": 4
       }
     },
-    "policyId": "5c802b038bd7ebbce98bda1e45f67e0249de4c5b417d4de454e9f347",
-    "address": "addr_test1wpwgq2cr30t7h08f30dpu30k0cpynhjvtdqh6n0y2n5lx3c8qqqws",
-    "claimDeadlineMs": 1799549253552,
+    "policyId": "4bc0771cbe3bd41155a274610acdced5dbfd8cf4ec9b3d00264e7c57",
+    "address": "addr_test1wp9uqacuhcaagy245f6xzzkdem2ahlvv7nkfk0gqye88c4cwk48xl",
+    "claimDeadlineMs": 1799621865930,
     "beneficiaries": [
       "4d3a23efb5d87cce8d60a1b562536e5f64734b7893d89c84dbc04baf",
-      "189dc2dd83fb8b455d3f8577e859d4450f1b633a4f5878d351b0ac55",
-      "8eb2fba156e3c5dd9ff012dee42163d4867fa76b2275a5409028f126"
+      "189dc2dd83fb8b455d3f8577e859d4450f1b633a4f5878d351b0ac55"
     ],
     "totals": [
       "1200",
-      "2500",
       "1000"
     ],
-    "claimed": [
-      0,
-      1,
-      2
-    ]
+    "claimed": []
   },
   "refscript": {
-    "txHash": "82f7c0f4f1a98b2050e636c58e0aa40f28d18c4690d7d17b0ad404478e7e34aa",
+    "txHash": "1dedcb09565efe4ce156a26057f91da19778d3188950b4bf8bca578eb970d1f3",
     "outputIndex": 0
   }
 }
