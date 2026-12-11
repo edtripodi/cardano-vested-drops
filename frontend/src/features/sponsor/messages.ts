@@ -16,6 +16,10 @@ export const FAILURES: Record<ClaimFailure, Failure> = {
   'rejected-by-user': { title: 'Signature rejected', text: 'You declined to sign in your wallet. Nothing was sent in this step.' },
   'insufficient-funds': { title: 'Not enough ADA', text: 'Your wallet does not hold enough preprod ADA for this step. Fund it from the faucet and try again.' },
   'wrong-network': { title: 'Wrong network', text: 'Your wallet is not on a preprod account.' },
+  'wallet-out-of-sync': {
+    title: 'Your wallet is out of sync',
+    text: 'Your wallet built this step on a transaction the chain does not have. Nothing was sent. Wait a few minutes or resync the wallet, then try again.',
+  },
   'stale-plan': { title: 'The chain moved on', text: 'The wallet or the relayer was behind the chain. Try again.' },
   'invalid-plan': { title: 'The answer was refused', text: 'It does not match what was built, so nothing was signed. Try again later.' },
   'too-late': { title: 'The window is too short', text: 'Choose a longer claim window and start again.' },

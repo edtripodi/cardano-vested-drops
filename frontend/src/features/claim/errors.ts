@@ -4,6 +4,7 @@ export type ClaimFailure =
   | 'rejected-by-user'
   | 'insufficient-funds'
   | 'wrong-network'
+  | 'wallet-out-of-sync'
   | 'invalid-plan'
   | 'too-late'
   | 'already-claimed'

@@ -28,6 +28,34 @@ describe('classify', () => {
     expect(classify(new ApiError(code, 409, 'x')).reason).toBe(reason)
   })
 
+  describe('a wallet submit refused for inputs the chain does not have', () => {
+    const submitFailed = (cause: unknown) => Object.assign(new Error('x'), { code: 'SUBMIT_FAILED', cause })
+
+    it.each([
+      ['a message', new Error('ConwayMempoolFailure "All inputs are spent. Transaction has probably already been included"')],
+      ['the CIP-30 info', { code: 2, info: 'All inputs are spent.' }],
+      ['a nested cause', new Error('wrapped', { cause: new Error('all inputs are spent') })],
+      ['a string', 'All inputs are spent'],
+    ])('is wallet-out-of-sync, from %s', (_, cause) => {
+      const failure = classify(submitFailed(cause))
+      expect(failure.reason).toBe('wallet-out-of-sync')
+      expect(failure.code).toBeUndefined()
+      expect(JSON.stringify(failure)).not.toMatch(/inputs/i)
+    })
+
+    it('stays unknown, with its code, for any other cause or none', () => {
+      for (const cause of [new Error('timeout'), undefined, null, { info: 'refused' }]) {
+        const failure = classify(submitFailed(cause))
+        expect(failure.reason).toBe('unknown')
+        expect(failure.code).toBe('SUBMIT_FAILED')
+      }
+    })
+
+    it('does not read the text of an error that is not a failed submit', () => {
+      expect(classify(Object.assign(new Error('all inputs are spent'), { code: 'REJECTED' })).reason).toBe('stale-plan')
+    })
+  })
+
   it('keeps a ClaimError as it is, hash included', () => {
     const original = new ClaimError('not-confirmed', 'ab')
     expect(classify(original)).toBe(original)
