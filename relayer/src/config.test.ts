@@ -54,6 +54,25 @@ describe("loadConfig", () => {
     expect(loadConfig({ ...base, PORT: "", ALLOWED_ORIGIN: "", TRUSTED_PROXY: "" }).port).toBe(8787);
   });
 
+  it("chooses the provider with PROVIDER, Demeter by default", () => {
+    expect(loadConfig(base).provider).toMatchObject({ keyHeader: "dmtr-api-key" });
+    expect(loadConfig({ ...base, PROVIDER: "demeter" }).provider).toMatchObject({ keyHeader: "dmtr-api-key" });
+    const blockfrost = loadConfig({ PROVIDER: "blockfrost", BLOCKFROST_PROJECT_ID: "preprodTESTPROJECTID" }).provider;
+    expect(blockfrost).toMatchObject({
+      kind: "blockfrost",
+      url: "https://cardano-preprod.blockfrost.io/api/v0",
+      keyHeader: "project_id",
+    });
+    expect(JSON.stringify(blockfrost)).not.toContain("preprodTESTPROJECTID");
+    expect((blockfrost as { apiKey?: string }).apiKey).toBe("preprodTESTPROJECTID");
+  });
+
+  it("asks only for the key of the chosen provider, and names the variable", () => {
+    expect(failure({ PROVIDER: "blockfrost", DEMETER_API_KEY: KEY }).message).toContain("BLOCKFROST_PROJECT_ID");
+    expect(failure({ PROVIDER: "blockfrost", BLOCKFROST_PROJECT_ID: "bad key" }).message).toContain("BLOCKFROST_PROJECT_ID");
+    expect(failure({ PROVIDER: "infura", DEMETER_API_KEY: KEY }).message).toMatch(/^PROVIDER:.*demeter.*blockfrost/);
+  });
+
   it("needs the provider key and says which variable is missing", () => {
     expect(failure({}).message).toContain("DEMETER_API_KEY");
     expect(failure({ DEMETER_API_KEY: "" }).message).toContain("DEMETER_API_KEY");

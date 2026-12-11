@@ -132,6 +132,18 @@ describe("ChainProxy", () => {
     expect(seen.headers?.authorization).toBeUndefined();
   });
 
+  it("sends the key in the header its provider names and keeps the path of the provider URL", async () => {
+    let seen: { url?: string; headers?: IncomingMessage["headers"] } = {};
+    const url = await upstream((req, res) => {
+      seen = { url: req.url, headers: req.headers };
+      json(200, "{}")(req, res);
+    });
+    await new ChainProxy({ url: `${url}/api/v0`, apiKey: KEY, keyHeader: "project_id" }).get("blocks/latest", q);
+    expect(seen.url).toBe("/api/v0/blocks/latest");
+    expect(seen.headers?.project_id).toBe(KEY);
+    expect(seen.headers?.["dmtr-api-key"]).toBeUndefined();
+  });
+
   it("returns the body of a 200 exactly as the provider sent it", async () => {
     const body = '{ "slot":  141247937,\n "hash": "ab" }';
     const url = await upstream(json(200, body));

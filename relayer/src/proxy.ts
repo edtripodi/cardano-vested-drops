@@ -1,3 +1,5 @@
+import { DEFAULT_KEY_HEADER } from "cardano-vested-drops-off-chain/node";
+
 import { ApiError } from "./errors.js";
 
 // The browser reads the chain through here so the provider's key never reaches
@@ -75,6 +77,7 @@ async function readCapped(response: Response, maxBytes: number): Promise<string>
 export class ChainProxy {
   private readonly base: string;
   private readonly apiKey: string;
+  private readonly keyHeader: string;
   private readonly timeoutMs: number;
   private readonly maxBytes: number;
 
@@ -82,13 +85,18 @@ export class ChainProxy {
    * The key is sent only over HTTPS, or to this machine: a plain connection
    * anywhere else would put it on the wire in the clear.
    */
-  constructor(upstream: { url: string; apiKey?: string }, options: { timeoutMs?: number; maxBytes?: number } = {}) {
+  constructor(
+    upstream: { url: string; apiKey?: string; keyHeader?: string },
+    options: { timeoutMs?: number; maxBytes?: number } = {},
+  ) {
     const url = new URL(upstream.url);
     const here = url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
     if (url.protocol !== "https:" && !here) throw new Error("The provider URL must use HTTPS");
     if (upstream.apiKey === undefined || upstream.apiKey === "") throw new Error("The proxy needs the provider key");
-    this.base = url.origin;
+    // The path stays: Blockfrost serves under /api/v0.
+    this.base = url.origin + url.pathname.replace(/\/+$/, "");
     this.apiKey = upstream.apiKey;
+    this.keyHeader = upstream.keyHeader ?? DEFAULT_KEY_HEADER;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   }
@@ -105,7 +113,7 @@ export class ChainProxy {
       const response = await fetch(`${this.base}/${target}`, {
         method: "GET",
         redirect: "manual",
-        headers: { "dmtr-api-key": this.apiKey, accept: "application/json" },
+        headers: { [this.keyHeader]: this.apiKey, accept: "application/json" },
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       const usable =
