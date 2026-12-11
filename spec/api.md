@@ -1,10 +1,10 @@
 # Relayer API — Specification
 
-> Status: Draft · Version: `v1` · This document defines the HTTP contract between the **relayer** and any client, in particular the claim frontend. The relayer and the frontend are correct insofar as they match this document and the fixtures in [`api-fixtures/`](api-fixtures/), not insofar as they match each other.
+> Status: Draft · Version: `v1` (registration and deployment added 2026-12-10) · This document defines the HTTP contract between the **relayer** and any client, in particular the claim frontend. The relayer and the frontend are correct insofar as they match this document and the fixtures in [`api-fixtures/`](api-fixtures/), not insofar as they match each other.
 
 ## 1. Purpose and trust
 
-The relayer is a read-only service. It keeps the allocation tree of each campaign, serves the proofs a claim needs, and forwards read requests to the chain provider so that the provider's key never reaches a browser.
+The relayer keeps the allocation tree of each campaign, serves the proofs a claim needs, and forwards read requests to the chain provider so that the provider's key never reaches a browser. Its one write is the registration of a campaign's leaves (`POST /v1/campaigns`), which it keeps only after checking them against the chain (§4, §7): a registration gives nobody more than the chain already does.
 
 - It **never signs** and holds no wallet. The claimer builds the transaction, signs it with their own wallet and submits it through that wallet.
 - It is **not trusted**. Everything it returns that matters for a claim can be checked by the client (§6), and the validator enforces the rest on-chain: a wrong proof, address or amount makes the transaction fail, never move funds elsewhere.
@@ -15,7 +15,7 @@ The relayer is a read-only service. It keeps the allocation tree of each campaig
 | Topic | Rule |
 |---|---|
 | Base path | `/v1`. A breaking change gets a new prefix. |
-| Format | JSON, UTF-8, `Content-Type: application/json`. All endpoints are `GET`. |
+| Format | JSON, UTF-8, `Content-Type: application/json`. Every endpoint is `GET` except `POST /v1/campaigns`. |
 | Amounts | Decimal **strings** (`"2000000"`), never JSON numbers. Lovelace and token quantities alike. |
 | Bytes | Lowercase **hex** strings, no `0x`. Hashes, policy IDs, asset names (empty string allowed), CBOR. |
 | Times | Integers, **milliseconds** since the POSIX epoch (UTC). Durations in milliseconds. |
@@ -82,7 +82,43 @@ Computed by the relayer from the chain and its clock; exactly one value.
 
 ### `GET /v1/campaigns`
 
-`{ campaigns: Summary[] }`, in no guaranteed order. Fixture: `campaigns.json`.
+`{ campaigns: Summary[], totalCampaigns: int, limit: int, offset: int }`: one page of the campaigns the operator curates, in ascending policy ID order. Query, each parameter at most once, anything else in the query ignored:
+
+| Parameter | Meaning | Default | Allowed |
+|---|---|---|---|
+| `limit` | campaigns in the page | 20 | integer 1 to 50 |
+| `offset` | campaigns to skip | 0 | integer 0 to 1000000 |
+| `q` | search text | none | up to 64 printable ASCII characters |
+
+`q` (blanks at both ends dropped, case ignored) keeps the campaigns whose policy ID contains it or whose distributed assets have a name that contains it. `totalCampaigns` counts the campaigns that match, not those in the page. The order and the search come from the campaign files, so only the campaigns of the page are read from the chain. A value outside the table, a repeated parameter or an unreadable `q` is `BAD_REQUEST` (400); an `offset` past the end is an empty page. Fixture: `campaigns.json`.
+
+### `POST /v1/campaigns`
+
+Registers a campaign a sponsor just created, so the relayer can serve its proofs. The body is the campaign file, the same JSON the operator puts in `relayer/campaigns/` (`Content-Type: application/json`, at most 64 KiB, at most `limits.maxLeaves` leaves):
+
+```
+{ ref: CampaignRef,
+  deps: { vestingScriptHash, settingsPolicy, settingsTokenName, maxCreationFee, maxClaimFee },
+  scriptRef?: OutRef,
+  leaves: { beneficiary: Credential, bundle: Asset[] }[] }
+```
+
+The relayer keeps the file only if **all** of these hold: the body parses against this schema and no field is unknown; `deps` are those of `GET /v1/deployment` (a campaign built on other Settings or another vesting script is not served); the campaign UTxO exists on the chain at the address `ref` and `deps` give, and the root it holds is the root of these leaves. A registered campaign is reachable by its policy ID but is **not** in `GET /v1/campaigns`, which lists only the campaigns the operator curates.
+
+Answers the `Summary` of the campaign (status `200`), also when it was already registered: registering twice changes nothing. A client that has just seen its creating transaction confirmed may get `CAMPAIGN_MISMATCH` while the provider catches up, and retries after a short wait. Errors: `BAD_REQUEST` (400, malformed body, unknown field, no leaves, a repeated beneficiary, more leaves than allowed), `PAYLOAD_TOO_LARGE` (413), `CAMPAIGN_MISMATCH` (422), `REGISTRY_FULL` (503), `RATE_LIMITED` (429, a lower limit than the reads: each registration reads the chain), `UPSTREAM_UNAVAILABLE` (502). Fixture of the answer: an element of `campaigns.json`; of the error: `error-campaign-mismatch.json`.
+
+### `GET /v1/deployment`
+
+What a client needs to build a campaign of this deployment: the validator parameters other than the reference, the Settings UTxO with its fees, and the limits of a registration.
+
+```
+{ deps: Deps,
+  settings: Settings & { utxo: Utxo },
+  vestingAddress: address,
+  limits: { maxLeaves: int } }
+```
+
+Absent (`404 NOT_FOUND`, like `POST /v1/campaigns`) when the relayer has no deployment to take registrations for. Fixture: `deployment.json`.
 
 ### `GET /v1/campaigns/{policyId}`
 
@@ -137,9 +173,12 @@ Transactions are **not** submitted through the relayer: the claimer's wallet sub
 | 404 | `ALLOCATION_NOT_FOUND` | The credential is not a leaf of the campaign. |
 | 409 | `ALLOCATION_ALREADY_CLAIMED` | The leaf was already claimed. |
 | 409 | `CAMPAIGN_NOT_OPEN` | A claim plan was requested for a campaign that is not `open`. |
+| 413 | `PAYLOAD_TOO_LARGE` | A registration body over the limit. |
+| 422 | `CAMPAIGN_MISMATCH` | A registration whose campaign is not on the chain as the file says: not found, another root, or built on other parameters than the deployment's. |
 | 429 | `RATE_LIMITED` | Too many requests from one client. |
 | 500 | `INTERNAL_ERROR` | An unexpected failure of the relayer. The body is always the generic one; the cause is only in the relayer's log. |
 | 502 | `UPSTREAM_UNAVAILABLE` | The chain provider failed. |
+| 503 | `REGISTRY_FULL` | The relayer already holds as many registered campaigns as it takes. |
 | 503 | `TREE_OUT_OF_SYNC` | The relayer's tree does not match the campaign on-chain. The relayer never serves a proof it cannot tie to the chain; a retry after a short wait usually resolves it. |
 
 Fixtures: `error-not-found.json`, `error-out-of-sync.json`.
@@ -157,7 +196,7 @@ Item 1 makes a relayer that lies about the campaign detectable; the validator ma
 
 ## 7. Operational rules
 
-- No endpoint writes state, signs, or accepts a secret. The provider key lives only in the relayer's environment.
+- No endpoint signs or accepts a secret. The only write is `POST /v1/campaigns`, and what it keeps is a leaf list that was verified against the chain, in a directory apart from the curated campaigns, with a cap on how many it holds. The provider key lives only in the relayer's environment.
 - Rate limiting per client address on every route; limits are configuration, the `RATE_LIMITED` response is the contract.
 - Error bodies and logs never contain keys, provider URLs or raw upstream errors.
 - The relayer derives which leaves were claimed from the chain (the campaign root and the claims seen at its address), not from a store of its own. If it cannot tie its tree to the on-chain root, the campaign is `out-of-sync`.
@@ -173,6 +212,7 @@ Item 1 makes a relayer that lies about the campaign detectable; the validator ma
 | `campaign.json` | `GET /v1/campaigns/{policyId}` |
 | `allocation.json`, `allocation-claimed.json` | `GET …/allocations/{credential}` |
 | `claim-plan.json` | `GET …/claim-plan` |
-| `error-not-found.json`, `error-out-of-sync.json` | error bodies |
+| `deployment.json` | `GET /v1/deployment` |
+| `error-not-found.json`, `error-out-of-sync.json`, `error-campaign-mismatch.json` | error bodies |
 
 An implementation conforms when every response it can produce for these cases has the structure and value rules of these fixtures. The package `off-chain` tests the fixtures themselves (conventions, proof chain, script recomputation); the relayer tests that its responses match them, and the frontend that it parses them.

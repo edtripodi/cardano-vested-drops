@@ -42,3 +42,6 @@ frontend/.vitest/
 
 # Campaign files of the relayer: they list every beneficiary.
 relayer/campaigns/*.json
+
+# Campaigns registered through the relayer API
+relayer/uploads/

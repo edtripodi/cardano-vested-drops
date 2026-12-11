@@ -2,7 +2,7 @@
   "name": "cardano-vested-drops-relayer",
   "version": "0.0.0",
   "private": true,
-  "description": "Read-only relayer for cardano-vested-drops: serves campaign allocations and fresh claim proofs",
+  "description": "Relayer for cardano-vested-drops: serves campaign allocations and fresh claim proofs, and takes the leaves of new campaigns after checking them against the chain",
   "type": "module",
   "scripts": {
     "start": "tsx src/main.ts",

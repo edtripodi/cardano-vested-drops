@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "CAMPAIGN_MISMATCH",
+    "message": "The campaign is not on the chain as this file describes it."
+  }
+}

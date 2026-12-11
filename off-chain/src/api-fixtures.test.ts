@@ -23,8 +23,10 @@ const REQUIRED = [
   "allocation",
   "allocation-claimed",
   "claim-plan",
+  "deployment",
   "error-not-found",
   "error-out-of-sync",
+  "error-campaign-mismatch",
 ];
 
 const load = (name: string): any => JSON.parse(readFileSync(join(dir, `${name}.json`), "utf8"));
@@ -33,7 +35,7 @@ const names = () => readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) 
 const AMOUNT_KEYS = new Set(["quantity", "total", "lovelace", "reserve", "creationFee", "claimFee", "maxCreationFee", "maxClaimFee"]);
 const INTEGER_KEYS = new Set([
   "claimDeadlineMs", "durationMs", "graceMs", "maxRangeWidthMs", "nowMs", "tipSlot",
-  "leaves", "leavesTotal", "leavesClaimed", "maxClaimsPerTx", "outputIndex", "skip", "nibble",
+  "leaves", "leavesTotal", "leavesClaimed", "maxClaimsPerTx", "maxLeaves", "totalCampaigns", "limit", "offset", "outputIndex", "skip", "nibble",
 ]);
 const HEX_KEYS = new Set([
   "policyId", "policy", "name", "tokenName", "txHash", "root", "nextRoot", "plutusData",

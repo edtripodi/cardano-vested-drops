@@ -6,6 +6,11 @@ export type Config = {
   /** The one origin whose browsers may read the API, or null for none. */
   allowedOrigin: string | null;
   campaignsDir: string;
+  /** Where the campaigns registered through the API are kept. */
+  uploadsDir: string;
+  /** Most campaigns kept in `uploadsDir`; beyond it a registration is refused. */
+  maxUploads: number;
+  registerPerMinute: number;
   rateLimitPerMinute: number;
   trustedProxy: boolean;
   provider: Extract<ProviderConfig, { kind: "blockfrost" }>;
@@ -69,6 +74,9 @@ export function loadConfig(env: Env): Config {
     host,
     allowedOrigin: origin(env),
     campaignsDir: read(env, "CAMPAIGNS_DIR") ?? "campaigns",
+    uploadsDir: read(env, "UPLOADS_DIR") ?? "uploads",
+    maxUploads: integer(env, "MAX_UPLOADS", 200, 0, 100_000),
+    registerPerMinute: integer(env, "REGISTER_PER_MINUTE", 6, 1, 1_000_000),
     rateLimitPerMinute: integer(env, "RATE_LIMIT_PER_MINUTE", 60, 1, 1_000_000),
     trustedProxy: proxy === "1",
     provider,

@@ -268,3 +268,31 @@ describe("chain proxy route", () => {
     expect(response.status).toBe(404);
   });
 });
+
+describe("GET /v1/campaigns query", () => {
+  it.each([
+    "limit=0",
+    "limit=51",
+    "limit=-1",
+    "limit=abc",
+    "limit=1.5",
+    "limit=1&limit=2",
+    "offset=-1",
+    "offset=1000001",
+    "offset=1e3",
+    "q=" + "a".repeat(65),
+    "q=a&q=b",
+    "q=%00",
+    "q=%E2%82%AC",
+  ])("refuses %s", async (query) => {
+    const response = await app.request(`/v1/campaigns?${query}`);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "BAD_REQUEST" } });
+  });
+
+  it("answers the page fields for a valid query", async () => {
+    const response = await app.request("/v1/campaigns?limit=5&offset=0&q=%20");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ totalCampaigns: 1, limit: 5, offset: 0 });
+  });
+});

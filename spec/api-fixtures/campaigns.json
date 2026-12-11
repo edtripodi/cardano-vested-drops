@@ -30,5 +30,8 @@
         "assets": []
       }
     }
-  ]
+  ],
+  "limit": 20,
+  "offset": 0,
+  "totalCampaigns": 2
 }

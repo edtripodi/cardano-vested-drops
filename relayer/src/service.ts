@@ -1,6 +1,7 @@
 import {
   type Bundle,
   type CampaignDatum,
+  type CampaignDeps,
   type Credential,
   decodeSettingsDatum,
 } from "cardano-vested-drops-off-chain";
@@ -8,8 +9,9 @@ import {
 import { type ChainReader, type ChainUtxo, UpstreamError } from "./chain.js";
 import { credentialAddress, credentialId } from "./credential.js";
 import { ApiError } from "./errors.js";
-import type { CampaignFile, CampaignStore } from "./registry.js";
+import { type CampaignFile, type CampaignStore, RegistryError, parseCampaignText } from "./registry.js";
 import { type SyncState, syncCampaign } from "./sync.js";
+import type { UploadedStore } from "./uploads.js";
 
 export type RelayerOptions = {
   store: CampaignStore;
@@ -18,11 +20,42 @@ export type RelayerOptions = {
   now: () => number;
   /** How long list, detail and allocation answers may reuse a sync. */
   cacheMs?: number;
+  /**
+   * What sponsors may register: the validator parameters of this deployment (a
+   * campaign built on other Settings or another vesting script is not ours to
+   * serve) and where the verified ones are kept. Without it there is no
+   * `/v1/deployment` and no registration.
+   */
+  registration?: { deployment: CampaignDeps; uploads: UploadedStore; maxLeaves: number; maxStored: number };
 };
 
 export type Status = "open" | "closed" | "swept" | "out-of-sync";
 
 const MAX_BATCH = 12;
+/** A campaign file of `maxLeaves` leaves with long asset names is far below this. */
+/** Leaves of a campaign registered through the API (the creating form allows fewer). */
+export const LIST_LIMITS = { defaultLimit: 20, maxLimit: 50, maxOffset: 1_000_000, maxQuery: 64 };
+
+export type ListQuery = { limit: number; offset: number; q: string };
+
+const searchTexts = new WeakMap<CampaignFile, string>();
+
+/** What a search looks in: the policy ID and the names of the assets the campaign distributes, lowercase. */
+function searchText(file: CampaignFile): string {
+  let text = searchTexts.get(file);
+  if (text === undefined) {
+    const names = new Set<string>();
+    for (const leaf of file.leaves) {
+      for (const asset of leaf.bundle) names.add(Buffer.from(asset.name, "hex").toString("utf8").replace(/[^\x20-\x7e]/g, ""));
+    }
+    text = [file.policyId, ...names].join("\n").toLowerCase();
+    searchTexts.set(file, text);
+  }
+  return text;
+}
+
+export const MAX_UPLOAD_LEAVES = 20;
+export const MAX_REGISTER_BYTES = 64 * 1024;
 const DEFAULT_CACHE_MS = 15_000;
 
 const assetsApi = (bundle: Bundle) =>
@@ -144,15 +177,24 @@ export class Relayer {
     };
   }
 
-  async campaigns() {
-    const campaigns = await Promise.all(
-      this.options.store.list().map((file) => this.inQueue(file, this.cacheMs, async (state) => this.summary(file, state))),
-    );
-    return { campaigns };
+  /**
+   * One page of the curated campaigns, in policy ID order, filtered by `q`. Only the page is read from
+   * the chain; the filter and the order come from the files.
+   */
+  async campaigns(query: Partial<ListQuery> = {}) {
+    const { limit = LIST_LIMITS.defaultLimit, offset = 0, q = "" } = query;
+    const wanted = q.trim().toLowerCase();
+    const matching = this.options.store
+      .list()
+      .filter((file) => wanted === "" || searchText(file).includes(wanted))
+      .sort((a, b) => (a.policyId < b.policyId ? -1 : a.policyId > b.policyId ? 1 : 0));
+    const page = matching.slice(offset, offset + limit);
+    const campaigns = await Promise.all(page.map((file) => this.inQueue(file, this.cacheMs, async (state) => this.summary(file, state))));
+    return { campaigns, totalCampaigns: matching.length, limit, offset };
   }
 
-  private async settings(file: CampaignFile) {
-    const utxo = await this.reader.utxoHolding(file.deps.settingsPolicy + file.deps.settingsTokenName);
+  private async settings(deps: CampaignDeps) {
+    const utxo = await this.reader.utxoHolding(deps.settingsPolicy + deps.settingsTokenName);
     try {
       if (utxo?.output.plutusData === undefined) throw new Error("no datum");
       const fees = decodeSettingsDatum(utxo.output.plutusData);
@@ -167,10 +209,25 @@ export class Relayer {
     }
   }
 
+  private readonly settingsCache = new Map<string, { at: number; value: ReturnType<Relayer["settings"]> }>();
+
+  /** The Settings of the campaign page: read again only after `cacheMs`, a failure is not kept. A claim plan reads them fresh. */
+  private recentSettings(deps: CampaignDeps) {
+    const key = deps.settingsPolicy + deps.settingsTokenName;
+    const kept = this.settingsCache.get(key);
+    if (kept !== undefined && this.now() - kept.at < this.cacheMs) return kept.value;
+    const entry = { at: this.now(), value: this.settings(deps) };
+    this.settingsCache.set(key, entry);
+    entry.value.catch(() => {
+      if (this.settingsCache.get(key) === entry) this.settingsCache.delete(key);
+    });
+    return entry.value;
+  }
+
   async campaign(policyId: string) {
     const file = this.campaignFile(policyId);
     const state = await this.inQueue(file, this.cacheMs, async (s) => s);
-    const { utxo: _utxo, ...settings } = await this.upstream(() => this.settings(file));
+    const { utxo: _utxo, ...settings } = await this.upstream(() => this.recentSettings(file.deps));
     const swept = state.kind === "synced" && state.utxo === null;
     return {
       ...this.summary(file, state),
@@ -229,7 +286,7 @@ export class Relayer {
         })),
       };
     });
-    const [settings, scriptUtxo] = await this.upstream(() => Promise.all([this.settings(file), this.scriptUtxo(file)]));
+    const [settings, scriptUtxo] = await this.upstream(() => Promise.all([this.settings(file.deps), this.scriptUtxo(file)]));
     return {
       policyId,
       address: file.address,
@@ -239,5 +296,73 @@ export class Relayer {
       settings,
       scriptUtxo,
     };
+  }
+
+  /** Whether this relayer takes registrations and says what a sponsor needs to create a campaign. */
+  get registrationOn(): boolean {
+    return this.options.registration !== undefined;
+  }
+
+  private get registration() {
+    const registration = this.options.registration;
+    if (registration === undefined) throw new ApiError("NOT_FOUND");
+    return registration;
+  }
+
+  /** What a client needs to build a campaign of this deployment: the validator parameters and the Settings UTxO. */
+  async deployment() {
+    const { deployment, maxLeaves } = this.registration;
+    const settings = await this.upstream(() => this.settings(deployment));
+    return {
+      deps: {
+        vestingScriptHash: deployment.vestingScriptHash,
+        settingsPolicy: deployment.settingsPolicy,
+        settingsTokenName: deployment.settingsTokenName,
+        maxCreationFee: deployment.maxCreationFee.toString(),
+        maxClaimFee: deployment.maxClaimFee.toString(),
+      },
+      settings,
+      vestingAddress: credentialAddress({ kind: "script", hash: deployment.vestingScriptHash }),
+      limits: { maxLeaves },
+    };
+  }
+
+  /**
+   * Keep the leaves of a campaign a sponsor created. The file is not trusted: it
+   * is kept only if the campaign is on the chain, built on this deployment, and
+   * the chain's root is the root of these leaves, so a registered campaign gives
+   * nobody more than the chain already does.
+   */
+  async register(text: string) {
+    const { deployment, uploads, maxLeaves, maxStored } = this.registration;
+    if (text.length > MAX_REGISTER_BYTES) throw new ApiError("PAYLOAD_TOO_LARGE");
+    let file: CampaignFile;
+    try {
+      file = parseCampaignText(text);
+    } catch (error) {
+      if (error instanceof RegistryError) throw new ApiError("BAD_REQUEST");
+      throw error;
+    }
+    if (file.leaves.length > maxLeaves) throw new ApiError("BAD_REQUEST");
+    const same = (Object.keys(deployment) as (keyof CampaignDeps)[]).every((k) => file.deps[k] === deployment[k]);
+    if (!same) throw new ApiError("CAMPAIGN_MISMATCH");
+
+    const known = this.options.store.get(file.policyId);
+    if (known === undefined && uploads.size >= maxStored) throw new ApiError("REGISTRY_FULL");
+    const verified = known ?? file;
+    const state = await this.readNow(verified);
+    if (state.kind !== "synced" || state.utxo === null) throw new ApiError("CAMPAIGN_MISMATCH");
+
+    if (known === undefined) {
+      // No await between the check and the write: two registrations cannot both take the last place.
+      if (uploads.size >= maxStored) throw new ApiError("REGISTRY_FULL");
+      uploads.add(file);
+    }
+    return this.summary(verified, state);
+  }
+
+  /** The state of a campaign read from the chain now, whether or not the store holds it yet. */
+  private readNow(file: CampaignFile): Promise<SyncState> {
+    return this.upstream(() => syncCampaign(file, this.reader));
   }
 }

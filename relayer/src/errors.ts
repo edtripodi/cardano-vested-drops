@@ -10,7 +10,10 @@ export type ApiErrorCode =
   | "RATE_LIMITED"
   | "INTERNAL_ERROR"
   | "UPSTREAM_UNAVAILABLE"
-  | "TREE_OUT_OF_SYNC";
+  | "TREE_OUT_OF_SYNC"
+  | "PAYLOAD_TOO_LARGE"
+  | "CAMPAIGN_MISMATCH"
+  | "REGISTRY_FULL";
 
 const STATUS: Record<ApiErrorCode, number> = {
   BAD_REQUEST: 400,
@@ -24,6 +27,9 @@ const STATUS: Record<ApiErrorCode, number> = {
   INTERNAL_ERROR: 500,
   UPSTREAM_UNAVAILABLE: 502,
   TREE_OUT_OF_SYNC: 503,
+  PAYLOAD_TOO_LARGE: 413,
+  CAMPAIGN_MISMATCH: 422,
+  REGISTRY_FULL: 503,
 };
 
 const MESSAGE: Record<ApiErrorCode, string> = {
@@ -38,6 +44,9 @@ const MESSAGE: Record<ApiErrorCode, string> = {
   INTERNAL_ERROR: "Something went wrong on the relayer.",
   UPSTREAM_UNAVAILABLE: "The chain provider is unavailable.",
   TREE_OUT_OF_SYNC: "The relayer cannot tie this campaign to the chain right now. Try again shortly.",
+  PAYLOAD_TOO_LARGE: "The request body is too large.",
+  CAMPAIGN_MISMATCH: "The campaign is not on the chain as this file describes it.",
+  REGISTRY_FULL: "The relayer cannot take more campaigns right now.",
 };
 
 export class ApiError extends Error {

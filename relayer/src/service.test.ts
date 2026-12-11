@@ -66,8 +66,9 @@ describe("health", () => {
 
 describe("campaigns", () => {
   it("lists a summary with the shape of its fixture", async () => {
-    const { campaigns } = await relayer.campaigns();
-    expect(shapeErrors({ campaigns }, fixture("campaigns"))).toEqual([]);
+    const list = await relayer.campaigns();
+    const { campaigns } = list;
+    expect(shapeErrors(list, fixture("campaigns"))).toEqual([]);
     expect(campaigns[0]).toMatchObject({
       policyId: file.policyId,
       address: file.address,
@@ -288,5 +289,88 @@ describe("claim plan", () => {
       sim.failing = false;
       expect((await relayer.claimPlan(file.policyId, [idA])).nextRoot).toBeDefined();
     });
+  });
+});
+
+describe("campaigns: pages and search", () => {
+  const clones = (n: number, name = "56445f"): CampaignFileLike[] =>
+    Array.from({ length: n }, (_, i) => ({
+      ...file,
+      policyId: (i + 1).toString(16).padStart(2, "0").repeat(28),
+      leaves: file.leaves.map((l) => ({ ...l, bundle: l.bundle.map((a) => ({ ...a, name })) })),
+    }));
+  type CampaignFileLike = typeof file;
+  const many = (files: CampaignFileLike[]) => new Relayer({ store: storeOf(files), reader: sim, now: () => clock, cacheMs: CACHE });
+
+  it("answers one page in policy ID order, with the total and where it started", async () => {
+    const r = many(clones(9).reverse());
+    const first = await r.campaigns({ limit: 4 });
+    expect(first.campaigns.map((c) => c.policyId.slice(0, 2))).toEqual(["01", "02", "03", "04"]);
+    expect(first).toMatchObject({ totalCampaigns: 9, limit: 4, offset: 0 });
+    const last = await r.campaigns({ limit: 4, offset: 8 });
+    expect(last.campaigns.map((c) => c.policyId.slice(0, 2))).toEqual(["09"]);
+    expect(await r.campaigns({ limit: 4, offset: 40 })).toMatchObject({ campaigns: [], totalCampaigns: 9 });
+  });
+
+  it("reads from the chain only the page it answers", async () => {
+    const r = many(clones(9));
+    let reads = 0;
+    const real = sim.utxoHolding.bind(sim);
+    sim.utxoHolding = async (unit: string) => (reads++, real(unit));
+    await r.campaigns({ limit: 2 });
+    const small = reads;
+    reads = 0;
+    await many(clones(9)).campaigns({ limit: 9 });
+    expect(small).toBeLessThan(reads);
+  });
+
+  it("searches the policy ID and the asset name, ignoring case and blanks around it", async () => {
+    const r = many([...clones(3, "56445f"), ...clones(2, "5a4f4f").map((f, i) => ({ ...f, policyId: "f" + i + "e".repeat(54) }))]);
+    expect((await r.campaigns({ q: "  vd_" })).totalCampaigns).toBe(3);
+    expect((await r.campaigns({ q: "ZOO" })).totalCampaigns).toBe(2);
+    expect((await r.campaigns({ q: "02020202" })).campaigns.map((c) => c.policyId.slice(0, 2))).toEqual(["02"]);
+    expect(await r.campaigns({ q: "nothing like it" })).toMatchObject({ campaigns: [], totalCampaigns: 0 });
+    expect((await r.campaigns({ q: "" })).totalCampaigns).toBe(5);
+  });
+
+  it("a search counts and pages only what it found", async () => {
+    const r = many(clones(9));
+    const page = await r.campaigns({ q: "0", limit: 2, offset: 1 });
+    expect(page.totalCampaigns).toBeGreaterThan(2);
+    expect(page.campaigns).toHaveLength(2);
+  });
+});
+
+describe("campaign page: settings are read once per cache window", () => {
+  const counting = () => {
+    let reads = 0;
+    const real = sim.utxoHolding.bind(sim);
+    sim.utxoHolding = async (unit: string) => (reads++, real(unit));
+    return () => reads;
+  };
+
+  it("does not ask the provider for the Settings again within the cache time, and does after it", async () => {
+    const reads = counting();
+    await relayer.campaign(file.policyId);
+    const first = reads();
+    await relayer.campaign(file.policyId);
+    expect(reads()).toBe(first);
+    clock += CACHE;
+    await relayer.campaign(file.policyId);
+    expect(reads()).toBeGreaterThan(first);
+  });
+
+  it("reads the Settings fresh for a claim plan, whatever the page has cached", async () => {
+    await relayer.campaign(file.policyId);
+    const reads = counting();
+    await relayer.claimPlan(file.policyId, [idA]);
+    expect(reads()).toBeGreaterThan(0);
+  });
+
+  it("does not keep a failure", async () => {
+    sim.failing = true;
+    await fails(relayer.campaign(file.policyId), "UPSTREAM_UNAVAILABLE");
+    sim.failing = false;
+    expect((await relayer.campaign(file.policyId)).policyId).toBe(file.policyId);
   });
 });

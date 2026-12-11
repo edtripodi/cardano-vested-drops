@@ -147,20 +147,30 @@ function readFields(v: unknown) {
  * name, so a file cannot describe a campaign other than the one it is named for.
  */
 export function parseCampaignFile(fileName: string, text: string): CampaignFile {
-  const policyId = fileName.endsWith(".json") ? fileName.slice(0, -5) : fileName;
+  return parse(fileName, text, fileName.endsWith(".json") ? fileName.slice(0, -5) : fileName);
+}
+
+/** Parse and validate a campaign that has no file name yet: its policy ID is the one its `ref` and `deps` give. */
+export function parseCampaignText(text: string): CampaignFile {
+  return parse("campaign", text, null);
+}
+
+function parse(label: string, text: string, expectedPolicy: string | null): CampaignFile {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new RegistryError(fileName, "not valid JSON");
+    throw new RegistryError(label, "not valid JSON");
   }
   try {
     const fields = readFields(parsed);
     const scripts = campaignScripts(fields.ref, fields.deps);
-    if (scripts.policyId !== policyId) reject("file", "its ref and deps give another policy ID than the file name");
-    return { policyId, address: scripts.address, ...fields };
+    if (expectedPolicy !== null && scripts.policyId !== expectedPolicy) {
+      reject("file", "its ref and deps give another policy ID than the file name");
+    }
+    return { policyId: scripts.policyId, address: scripts.address, ...fields };
   } catch (e) {
-    if (e instanceof Rejected) throw new RegistryError(fileName, e.message);
+    if (e instanceof Rejected) throw new RegistryError(label, e.message);
     throw e;
   }
 }
