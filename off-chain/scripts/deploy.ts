@@ -48,6 +48,9 @@ const stateDir = resolve(here, "..", "deployment");
 const FEES = { creationFee: 2_000_000n, claimFee: 500_000n };
 const CEILINGS = { maxCreationFee: 10_000_000n, maxClaimFee: 2_000_000n };
 const SETTINGS_APPLY_DELAY_MS = 86_400_000;
+// The provider's node validates against its own tip, which lagged the wall clock by about a minute
+// (preprod, 2026-12-10); a lower bound closer than that is "outside the validity interval".
+const NODE_LAG_SLOTS = 120;
 const DEMO = {
   tokenName: "VDROP",
   tokenSupply: 1_000_000n,
@@ -55,7 +58,7 @@ const DEMO = {
   graceMs: 86_400_000,
   maxRangeWidthMs: 600_000,
   reserve: 2_000_000n,
-  daysOpen: 10,
+  daysOpen: 30,
   totals: [1000n, 2500n, 1200n],
 };
 
@@ -266,7 +269,7 @@ async function main() {
       seed: await largestUtxo(),
       datum: demoDatum(totals, claimDeadlineMs, tree.root),
       settings,
-      window: { fromSlot: nowSlot() - 30, untilSlot: nowSlot() + 120 },
+      window: { fromSlot: nowSlot() - NODE_LAG_SLOTS, untilSlot: nowSlot() + 120 },
     });
     const txHash = await send("campaign", tx as unknown as Built);
     if (!txHash) return;
@@ -346,7 +349,7 @@ async function main() {
       items: plan.items,
       nextRoot: plan.nextRoot,
       settings,
-      window: { fromSlot: nowSlot() - 30, untilSlot: nowSlot() + 120 },
+      window: { fromSlot: nowSlot() - NODE_LAG_SLOTS, untilSlot: nowSlot() + 120 },
       scriptUtxo,
     });
     const txHash = await send(`claim x${pending.length}`, tx as unknown as Built);
@@ -358,5 +361,11 @@ async function main() {
 
 main().catch((e: unknown) => {
   console.error(e instanceof Error ? e.message : e);
+  const cause = e instanceof Error ? (e.cause as { message?: unknown; response?: { data?: unknown } } | string | undefined) : undefined;
+  if (typeof cause === "string") console.error(`cause: ${cause}`);
+  else if (cause) {
+    if (typeof cause.message === "string") console.error(`cause: ${cause.message}`);
+    if (cause.response?.data !== undefined) console.error(`response: ${JSON.stringify(cause.response.data)}`);
+  }
   process.exit(1);
 });
