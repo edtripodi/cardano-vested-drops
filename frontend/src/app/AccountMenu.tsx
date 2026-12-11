@@ -189,12 +189,10 @@ export function AccountMenu({ wallet, theme, campaignsCurrent, positionsCurrent,
               {iconOf('list')}
               <span>Campaigns</span>
             </Link>
-            {wallet.status === 'connected' && (
-              <Link to="/me" role="menuitem" className="menu-item" aria-current={positionsCurrent ? 'page' : undefined} onClick={() => close(false)}>
-                {iconOf('clock')}
-                <span>My positions</span>
-              </Link>
-            )}
+            <Link to="/me" role="menuitem" className="menu-item" aria-current={positionsCurrent ? 'page' : undefined} onClick={() => close(false)}>
+              {iconOf('clock')}
+              <span>My positions</span>
+            </Link>
             <div role="separator" className="menu-sep" />
             <button type="button" role="menuitemcheckbox" aria-checked={theme === 'dark'} className="menu-item" onClick={onToggleTheme}>
               {iconOf('moon')}

@@ -60,11 +60,11 @@ describe('AccountMenu: the avatar', () => {
 
 describe('AccountMenu: contents per wallet state', () => {
   const expected: Record<string, string[]> = {
-    unavailable: ['Campaigns', 'Dark theme'],
-    disconnected: ['Connect Lace', 'Connect Eternl', 'Campaigns', 'Dark theme'],
-    connecting: ['Campaigns', 'Dark theme'],
+    unavailable: ['Campaigns', 'My positions', 'Dark theme'],
+    disconnected: ['Connect Lace', 'Connect Eternl', 'Campaigns', 'My positions', 'Dark theme'],
+    connecting: ['Campaigns', 'My positions', 'Dark theme'],
     connected: ['Copy address', 'Disconnect wallet', 'Campaigns', 'My positions', 'Dark theme'],
-    'wrong-network': ['Disconnect wallet', 'Campaigns', 'Dark theme'],
+    'wrong-network': ['Disconnect wallet', 'Campaigns', 'My positions', 'Dark theme'],
   }
   it.each(Object.keys(expected))('%s', async (key) => {
     const { user, button } = setup(states[key]!)
@@ -83,10 +83,10 @@ describe('AccountMenu: contents per wallet state', () => {
     expect(screen.getByRole('menuitem', { name: /campaigns/i })).not.toHaveAttribute('aria-current')
   })
 
-  it.each(['unavailable', 'disconnected', 'connecting', 'wrong-network'])('%s: no My positions, there is no wallet to ask for', async (key) => {
+  it.each(Object.keys(states))('%s: My positions is always reachable, the page itself asks for a wallet', async (key) => {
     const { user, button } = setup(states[key]!)
     await user.click(button)
-    expect(screen.queryByRole('menuitem', { name: /my positions/i })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: /my positions/i })).toHaveAttribute('href', '/me')
   })
 
   it('shows the wallet, the network and the short address when connected', async () => {
