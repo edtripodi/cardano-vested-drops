@@ -12,6 +12,7 @@ import { PositionsList } from '../features/positions/PositionsList'
 import { WalletPrompt } from '../features/positions/WalletPrompt'
 import { paymentCredential } from '../shared/cardano/address'
 import { useWallet } from '../features/wallet/WalletProvider'
+import { WalletList } from '../features/wallet/WalletList'
 
 export const POLICY_ID = /^[0-9a-f]{56}$/
 
@@ -103,6 +104,18 @@ export function MyPositionsPage() {
     <div className="stack">
       <h1>My positions</h1>
       {hash !== null ? <PositionsList hash={hash} /> : <WalletPrompt />}
+    </div>
+  )
+}
+
+export function WalletsPage() {
+  return (
+    <div className="stack">
+      <div>
+        <h1>Wallets</h1>
+        <p className="lead">The wallets found in this browser. This app only works on the Cardano preprod test network.</p>
+      </div>
+      <WalletList />
     </div>
   )
 }

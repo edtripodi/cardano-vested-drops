@@ -20,6 +20,7 @@ function setup(wallet: WalletState, extra: Partial<Parameters<typeof AccountMenu
     theme: 'light' as const,
     campaignsCurrent: true,
     positionsCurrent: false,
+    walletsCurrent: false,
     onConnect: vi.fn(),
     onDisconnect: vi.fn(),
     onCopy: vi.fn(),
@@ -60,11 +61,11 @@ describe('AccountMenu: the avatar', () => {
 
 describe('AccountMenu: contents per wallet state', () => {
   const expected: Record<string, string[]> = {
-    unavailable: ['Campaigns', 'My positions', 'Dark theme'],
-    disconnected: ['Connect Lace', 'Connect Eternl', 'Campaigns', 'My positions', 'Dark theme'],
-    connecting: ['Campaigns', 'My positions', 'Dark theme'],
-    connected: ['Copy address', 'Disconnect wallet', 'Campaigns', 'My positions', 'Dark theme'],
-    'wrong-network': ['Disconnect wallet', 'Campaigns', 'My positions', 'Dark theme'],
+    unavailable: ['Campaigns', 'My positions', 'Wallets', 'Dark theme'],
+    disconnected: ['Connect Lace', 'Connect Eternl', 'Campaigns', 'My positions', 'Wallets', 'Dark theme'],
+    connecting: ['Campaigns', 'My positions', 'Wallets', 'Dark theme'],
+    connected: ['Copy address', 'Disconnect wallet', 'Campaigns', 'My positions', 'Wallets', 'Dark theme'],
+    'wrong-network': ['Disconnect wallet', 'Campaigns', 'My positions', 'Wallets', 'Dark theme'],
   }
   it.each(Object.keys(expected))('%s', async (key) => {
     const { user, button } = setup(states[key]!)
@@ -81,6 +82,14 @@ describe('AccountMenu: contents per wallet state', () => {
     expect(link).toHaveAttribute('href', '/me')
     expect(link).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('menuitem', { name: /campaigns/i })).not.toHaveAttribute('aria-current')
+  })
+
+  it.each(Object.keys(states))('%s: Wallets is always reachable, and current on its own page', async (key) => {
+    const { user, button } = setup(states[key]!, { walletsCurrent: true })
+    await user.click(button)
+    const link = screen.getByRole('menuitem', { name: /wallets/i })
+    expect(link).toHaveAttribute('href', '/wallets')
+    expect(link).toHaveAttribute('aria-current', 'page')
   })
 
   it.each(Object.keys(states))('%s: My positions is always reachable, the page itself asks for a wallet', async (key) => {

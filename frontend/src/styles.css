@@ -405,6 +405,11 @@ a.btn { text-decoration: none; }
 .runs li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-16); flex-wrap: nowrap; }
 .runs .run-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .runs li a, .runs li .btn { flex: none; }
+.wallets { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-8); }
+.wallet-row { display: flex; align-items: center; gap: var(--s-16); flex-wrap: wrap; }
+.wallet-info { flex: 1 1 12rem; display: grid; gap: var(--s-4); min-width: 0; }
+.wallet-actions { display: flex; gap: var(--s-8); flex-wrap: wrap; }
+.wallet-info h2 { font-size: var(--fs-base); }
 .positions { list-style: none; margin: 0; padding: 0; gap: var(--s-8); }
 .card.position { display: grid; gap: var(--s-4); padding: var(--s-8) var(--s-16); }
 .card.position .card-head { flex-direction: column; align-items: flex-start; gap: var(--s-4); }

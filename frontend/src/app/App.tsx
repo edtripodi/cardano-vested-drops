@@ -1,7 +1,7 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
-import { ConnectRequestContext } from '../features/wallet/connect-request'
+import { ConnectRequestContext, DisconnectRequestContext } from '../features/wallet/connect-request'
 import type { WalletAdapter } from '../features/wallet/adapter'
 import { WalletProvider, useWallet } from '../features/wallet/WalletProvider'
 import type { ClaimEngine } from '../features/claim/engine'
@@ -12,7 +12,7 @@ import { ApiProvider } from '../shared/api/ApiProvider'
 import type { Api } from '../shared/api/client'
 import { createQueryClient } from '../shared/api/query-client'
 import { walletLabel } from '../shared/format'
-import { DetailPage, ListPage, MyPositionsPage, NotFoundPage } from '../pages/pages'
+import { DetailPage, ListPage, MyPositionsPage, NotFoundPage, WalletsPage } from '../pages/pages'
 import { AccountMenu } from './AccountMenu'
 import { ConfirmDialog } from './ConfirmDialog'
 import { useTheme } from './theme'
@@ -54,6 +54,7 @@ function Shell() {
             theme={theme}
             campaignsCurrent={campaignsCurrent}
             positionsCurrent={pathname === '/me'}
+            walletsCurrent={pathname === '/wallets'}
             onConnect={(name) => setQuestion({ kind: 'connect', name })}
             onDisconnect={() => setQuestion({ kind: 'disconnect' })}
             onCopy={copy}
@@ -63,14 +64,17 @@ function Shell() {
       </header>
       <main id="main" tabIndex={-1}>
         <ConnectRequestContext value={(name) => setQuestion({ kind: 'connect', name })}>
+        <DisconnectRequestContext value={() => setQuestion({ kind: 'disconnect' })}>
         <Routes>
           <Route path="/" element={<ListPage />} />
           <Route path="/sponsor/new" element={<ListPage sponsor />} />
           <Route path="/me" element={<MyPositionsPage />} />
+          <Route path="/wallets" element={<WalletsPage />} />
           <Route path="/c/:policyId" element={<DetailPage />} />
           <Route path="/c/:policyId/claim" element={<DetailPage claim />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </DisconnectRequestContext>
         </ConnectRequestContext>
       </main>
       <footer>
