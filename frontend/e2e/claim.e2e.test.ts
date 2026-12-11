@@ -107,6 +107,44 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     return { page, requests }
   }
 
+  // The Wallets page with the real wallet: what it shows is what the wallet answered (network and address), and
+  // the page fits both reference viewports without scrolling (the footer is structure and is left out).
+  it('lists the wallet, connects and disconnects it, and fits a phone and a desktop without vertical scroll', async () => {
+    const { page } = await open('/wallets')
+    const main = page.getByRole('main')
+    const contentBottom = () => page.evaluate(() => document.querySelector('main')!.getBoundingClientRect().bottom)
+    const horizontalOverflow = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    const row = main.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lace' }) })
+
+    await row.getByText('Available').waitFor()
+    expect(await main.getByRole('link', { name: /get lace/i }).count()).toBe(0)
+    expect(await main.getByRole('link', { name: /get eternl/i }).count()).toBe(1)
+    expect(await contentBottom()).toBeLessThanOrEqual(800)
+
+    await row.getByRole('button', { name: 'Connect' }).click()
+    await page.getByRole('dialog', { name: /connect lace\?/i }).getByRole('button', { name: /^connect lace$/i }).click()
+    await row.getByText(/connected · preprod/i).waitFor()
+    // The address on the page is the one the wallet itself holds.
+    expect(await row.innerText()).toContain(`${address.slice(0, 12)}…${address.slice(-6)}`)
+    expect(await contentBottom()).toBeLessThanOrEqual(800)
+
+    // A phone: the session resumes after the reload; name and button share one line, and nothing scrolls.
+    await page.setViewportSize({ width: 420, height: 729 })
+    await page.reload()
+    await row.getByText(/connected · preprod/i).waitFor()
+    expect(await contentBottom()).toBeLessThanOrEqual(729)
+    expect(await horizontalOverflow()).toBe(false)
+    const name = (await row.getByRole('heading', { name: 'Lace' }).boundingBox())!
+    const action = (await row.getByRole('button', { name: 'Disconnect' }).boundingBox())!
+    expect(Math.abs(name.y + name.height / 2 - (action.y + action.height / 2))).toBeLessThan(action.height / 2)
+    expect(name.height).toBeLessThan(30)
+
+    await row.getByRole('button', { name: 'Disconnect' }).click()
+    await page.getByRole('dialog', { name: /disconnect wallet\?/i }).getByRole('button', { name: /^disconnect$/i }).click()
+    await row.getByText('Available').waitFor()
+    expect(await row.getByRole('button', { name: 'Connect' }).isEnabled()).toBe(true)
+  })
+
   it('connects a wallet, claims its leaf with a real signature, and the chain shows the vesting position', async () => {
     const { page, requests } = await open(`/c/${result.policyId}`)
 
