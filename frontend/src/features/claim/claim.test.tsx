@@ -7,7 +7,7 @@ import { App } from '../../app/App'
 import type { WalletAdapter } from '../wallet/adapter'
 import type { Api } from '../../shared/api/client'
 import { BENEFICIARY, BENEFICIARY_ADDRESS, POLICY, fakeApi, fixtures } from '../../test/fake-api'
-import { controlledEngine } from '../../test/fake-engine'
+import { controlledEngine, idleSponsor } from '../../test/fake-engine'
 import { ClaimError } from './errors'
 
 const HASH = 'ab'.repeat(32)
@@ -19,7 +19,7 @@ function setup({ api = fakeApi(), route = `/c/${POLICY}/claim`, connect = true }
   const user = userEvent.setup()
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App adapter={adapter} api={api} queryClient={queryClient} claimEngine={control.engine} />
+      <App adapter={adapter} api={api} queryClient={queryClient} claimEngine={control.engine} sponsorEngine={idleSponsor} />
       <Where />
     </MemoryRouter>,
   )

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../app/App'
 import { fakeApi } from '../../test/fake-api'
-import { idleEngine } from '../../test/fake-engine'
+import { idleEngine, idleSponsor } from '../../test/fake-engine'
 import type { WalletAdapter } from './adapter'
 
 const ADDR = 'addr_test1qp2fh9xqmd9hxs3y8w9m4jjsq2ssjqp83dqsqnx4w5n5m7h24nga'
@@ -19,7 +19,7 @@ function setup(options: { detect?: () => string[]; connect?: WalletAdapter['conn
   const view = () =>
     render(
       <MemoryRouter>
-        <App adapter={adapter} api={fakeApi()} claimEngine={idleEngine} />
+        <App adapter={adapter} api={fakeApi()} claimEngine={idleEngine} sponsorEngine={idleSponsor} />
       </MemoryRouter>,
     )
   const avatar = () => screen.getByRole('button', { name: /account menu/i })

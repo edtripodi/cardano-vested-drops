@@ -3,11 +3,11 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { idleEngine } from '../../test/fake-engine'
+import { idleEngine, idleSponsor } from '../../test/fake-engine'
 import { App } from '../../app/App'
 import type { WalletAdapter } from '../wallet/adapter'
-import type { Api } from '../../shared/api/client'
-import { BENEFICIARY, BENEFICIARY_ADDRESS, POLICY, apiError, fakeApi, fixtures } from '../../test/fake-api'
+import type { Api, ListQuery } from '../../shared/api/client'
+import { BENEFICIARY, BENEFICIARY_ADDRESS, POLICY, apiError, fakeApi, fixtures, pageOf } from '../../test/fake-api'
 
 type Setup = { api?: Api; route?: string; wallets?: string[]; networkId?: number; address?: string }
 
@@ -20,7 +20,7 @@ function setup({ api = fakeApi(), route = '/', wallets = ['lace'], networkId = 0
   const user = userEvent.setup()
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App adapter={adapter} api={api} claimEngine={idleEngine} queryClient={queryClient} />
+      <App adapter={adapter} api={api} claimEngine={idleEngine} sponsorEngine={idleSponsor} queryClient={queryClient} />
     </MemoryRouter>,
   )
   const main = () => within(screen.getByRole('main'))
@@ -54,13 +54,113 @@ describe('campaign list', () => {
     expect(cards[1]).toHaveTextContent('31 of 40 claimed')
   })
 
+  describe('with more campaigns than fit', () => {
+    const many = (n: number, name = '5644524f50') =>
+      Array.from({ length: n }, (_, i) => ({
+        ...fixtures.campaigns[0]!,
+        policyId: `${(i + 1).toString(16).padStart(2, '0')}`.repeat(28),
+        balance: { ...fixtures.campaigns[0]!.balance, assets: fixtures.campaigns[0]!.balance.assets.map((x) => ({ ...x, name })) },
+      }))
+    const served = (all: ReturnType<typeof many>) => fakeApi({ campaigns: vi.fn(async (query?: ListQuery) => pageOf(all, query)) })
+    const links = () => screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/c/'))
+
+    it('wide: asks the relayer for four, and for the next four when told', async () => {
+      const api = served(many(9))
+      const { main, user } = setup({ api })
+      await main().findAllByRole('link', { name: /campaign|drop/i })
+      expect(api.campaigns).toHaveBeenLastCalledWith({ limit: 4, offset: 0, q: '' })
+      expect(links()).toHaveLength(4)
+      expect(main().getByText('1–4 of 9')).toBeInTheDocument()
+      expect(main().getByRole('button', { name: /previous/i })).toBeDisabled()
+      await user.click(main().getByRole('button', { name: /next/i }))
+      await main().findByText('5–8 of 9')
+      expect(api.campaigns).toHaveBeenLastCalledWith({ limit: 4, offset: 4, q: '' })
+      await user.click(main().getByRole('button', { name: /next/i }))
+      await main().findByText('9–9 of 9')
+      expect(links()).toHaveLength(1)
+      expect(main().getByRole('button', { name: /next/i })).toBeDisabled()
+      await user.click(main().getByRole('button', { name: /previous/i }))
+      await main().findByText('5–8 of 9')
+    })
+
+    it('narrow: asks for four compact rows too', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+      try {
+        const api = served(many(9))
+        const { main } = setup({ api })
+        await main().findAllByRole('link', { name: /campaign|drop/i })
+        expect(api.campaigns).toHaveBeenLastCalledWith({ limit: 4, offset: 0, q: '' })
+        expect(main().getByText('1–4 of 9')).toBeInTheDocument()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('shows no pager when everything fits', async () => {
+      const { main } = setup({ api: served(many(4)) })
+      await main().findAllByRole('link', { name: /campaign|drop/i })
+      expect(links()).toHaveLength(4)
+      expect(main().queryByRole('navigation', { name: /campaign pages/i })).toBeNull()
+    })
+
+    it('searches on the relayer once the typing stops, from the first page', async () => {
+      const api = served([...many(6), ...many(3, '5a4f4f').map((c, i) => ({ ...c, policyId: `f${i}`.repeat(28) }))])
+      const { main, user } = setup({ api })
+      await main().findByText('1–4 of 9')
+      await user.click(main().getByRole('button', { name: /next/i }))
+      await main().findByText('5–8 of 9')
+      const box = main().getByRole('searchbox', { name: /search campaigns/i })
+      await user.type(box, '  zoo ')
+      expect(api.campaigns).not.toHaveBeenCalledWith(expect.objectContaining({ q: 'z' }))
+      await waitFor(() => expect(api.campaigns).toHaveBeenLastCalledWith({ limit: 4, offset: 0, q: 'zoo' }))
+      expect(await main().findAllByRole('link', { name: /campaign|drop/i })).not.toHaveLength(0)
+      expect(links()).toHaveLength(3)
+      expect(main().queryByRole('navigation', { name: /campaign pages/i })).toBeNull()
+    })
+
+    it('says so when nothing matches, and offers no pager', async () => {
+      const { main, user } = setup({ api: served(many(9)) })
+      await main().findByText('1–4 of 9')
+      await user.type(main().getByRole('searchbox'), 'nope')
+      expect(await main().findByRole('heading', { name: /no campaign matches/i })).toBeInTheDocument()
+      expect(main().getByText(/“nope”/)).toBeInTheDocument()
+      expect(main().queryByRole('navigation', { name: /campaign pages/i })).toBeNull()
+    })
+
+    it('drops what the relayer would refuse before sending it', async () => {
+      const api = served(many(2))
+      const { main, user } = setup({ api })
+      await main().findAllByRole('link', { name: /campaign|drop/i })
+      await user.type(main().getByRole('searchbox'), 'vd€')
+      await waitFor(() => expect(api.campaigns).toHaveBeenLastCalledWith({ limit: 4, offset: 0, q: 'vd' }))
+    })
+
+    it('finds a campaign by part of its ID', async () => {
+      const { main, user } = setup({ api: served(many(9)) })
+      await main().findByText('1–4 of 9')
+      await user.type(main().getByRole('searchbox'), '0505')
+      await waitFor(() => expect(links()).toHaveLength(1))
+      expect(links()[0]).toHaveAttribute('href', `/c/${'05'.repeat(28)}`)
+    })
+  })
+
+  it('asks for the campaign when its card is pointed at, so opening it does not wait', async () => {
+    const { main, user, api } = setup()
+    const card = (await main().findAllByRole('link', { name: /campaign|drop/i }))[0]!
+    await user.hover(card)
+    await waitFor(() => expect(api.campaign).toHaveBeenCalledTimes(1))
+    await user.click(card)
+    expect(await main().findByRole('heading', { name: /progress|details/i, level: 2 })).toBeInTheDocument()
+    expect(api.campaign).toHaveBeenCalledTimes(1)
+  })
+
   it('has an empty state', async () => {
-    const { main } = setup({ api: fakeApi({ campaigns: vi.fn(async () => []) }) })
+    const { main } = setup({ api: fakeApi({ campaigns: vi.fn(async () => pageOf([])) }) })
     expect(await main().findByRole('heading', { name: /no campaigns yet/i })).toBeInTheDocument()
   })
 
   it('shows an error with a retry that asks again', async () => {
-    const campaigns = vi.fn().mockRejectedValueOnce(apiError('NETWORK', 0)).mockResolvedValue(fixtures.campaigns)
+    const campaigns = vi.fn().mockRejectedValueOnce(apiError('NETWORK', 0)).mockResolvedValue(pageOf(fixtures.campaigns))
     const { main, user } = setup({ api: fakeApi({ campaigns }) })
     const alert = await main().findByRole('alert')
     expect(alert).toHaveTextContent(/could not load campaigns/i)
@@ -87,7 +187,7 @@ describe('campaign detail', () => {
     expect(await main().findByRole('heading', { level: 1, name: /VDROP/ })).toBeInTheDocument()
     expect(main().getByText('Open')).toBeInTheDocument()
     expect(main().getByRole('img', { name: /0 of 3 allocations claimed/i })).toBeInTheDocument()
-    const details = within(main().getByRole('region', { name: /details/i }))
+    const details = within(main().getByRole('group', { name: /details/i }))
     expect(details.getByText('4,700 VDROP')).toBeInTheDocument()
     expect(details.getByText('20 Dec 2026, 16:58 UTC')).toBeInTheDocument()
     expect(details.getByText(/linear, 1 day from claim/i)).toBeInTheDocument()
@@ -102,7 +202,7 @@ describe('campaign detail', () => {
     const swept = { ...rest, status: 'swept' as const, balance: { lovelace: '0', assets: [] } }
     const { main } = setup({ route, api: fakeApi({ campaign: vi.fn(async () => swept) }) })
     expect(await main().findByText('Swept')).toBeInTheDocument()
-    const details = within(main().getByRole('region', { name: /details/i }))
+    const details = within(main().getByRole('group', { name: /details/i }))
     expect(details.queryByText(/linear/i)).toBeNull()
     expect(details.getByText(/cardano preprod/i)).toBeInTheDocument()
   })

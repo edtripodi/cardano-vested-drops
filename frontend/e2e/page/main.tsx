@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from '../../src/app/App'
 import { createMeshClaimEngine } from '../../src/features/claim/mesh-engine'
+import { createMeshSponsorEngine } from '../../src/features/sponsor/mesh-engine'
 import { meshAdapter } from '../../src/features/wallet/mesh-adapter'
 import { currentWallet } from '../../src/features/wallet/mesh-session'
 import { createApi } from '../../src/shared/api/client'
@@ -16,11 +17,12 @@ import '../../src/styles.css'
 const network = (window as unknown as { __E2E_NETWORK__: NetworkInput }).__E2E_NETWORK__
 const api = createApi({ baseUrl: '/v1' })
 const claimEngine = createMeshClaimEngine({ api, chainUrl: '/chain', wallet: currentWallet, network })
+const sponsorEngine = createMeshSponsorEngine({ api, chainUrl: '/chain', wallet: currentWallet, network })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <App adapter={meshAdapter} api={api} claimEngine={claimEngine} />
+      <App adapter={meshAdapter} api={api} claimEngine={claimEngine} sponsorEngine={sponsorEngine} />
     </BrowserRouter>
   </StrictMode>,
 )

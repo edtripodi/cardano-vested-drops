@@ -31,7 +31,7 @@ export const summarySchema = z.object({
   balance,
 })
 
-export const campaignsSchema = z.object({ campaigns: z.array(summarySchema) })
+export const campaignsSchema = z.object({ campaigns: z.array(summarySchema), totalCampaigns: count, limit: count, offset: count })
 
 const refSchema = z.object({ tokenName: hex, seed: outRef })
 const depsSchema = z.object({
@@ -92,6 +92,13 @@ export const claimPlanSchema = z.object({
   items: z.array(z.object({ beneficiary: credential, bundle: z.array(asset), proof: z.array(proofStep) })),
 })
 
+export const deploymentSchema = z.object({
+  deps: depsSchema,
+  settings: settingsSchema.extend({ utxo: utxoSchema }),
+  vestingAddress: address,
+  limits: z.object({ maxLeaves: count }),
+})
+
 export const allocationSchema = z.object({
   policyId: hash,
   beneficiary: credential,
@@ -104,7 +111,9 @@ export const errorSchema = z.object({ error: z.object({ code: z.string(), messag
 export type Health = z.infer<typeof healthSchema>
 export type Status = z.infer<typeof statusSchema>
 export type Summary = z.infer<typeof summarySchema>
+export type CampaignPage = z.infer<typeof campaignsSchema>
 export type Campaign = z.infer<typeof campaignSchema>
 export type ClaimPlan = z.infer<typeof claimPlanSchema>
+export type Deployment = z.infer<typeof deploymentSchema>
 export type Allocation = z.infer<typeof allocationSchema>
 export type Asset = z.infer<typeof asset>

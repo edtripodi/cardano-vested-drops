@@ -3,6 +3,8 @@ import { CampaignDetail } from '../features/campaigns/CampaignDetail'
 import { CampaignList } from '../features/campaigns/CampaignList'
 import { AllocationSection } from '../features/campaigns/AllocationSection'
 import { useCampaign, useCampaigns } from '../features/campaigns/queries'
+import { SponsorDialog } from '../features/sponsor/SponsorDialog'
+import { takesNoRegistrations, useDeployment } from '../features/sponsor/queries'
 import { ClaimRoute } from '../features/claim/ClaimRoute'
 import { ApiError } from '../shared/api/client'
 import { ErrorNotice, Loading } from '../shared/ui/Notice'
@@ -21,19 +23,30 @@ export function NotFoundPage() {
   )
 }
 
-export function ListPage() {
-  const campaigns = useCampaigns()
+function TryItLink() {
+  const deployment = useDeployment()
+  if (!deployment.data || takesNoRegistrations(deployment.error)) return null
+  return (
+    <Link className="btn" to="/sponsor/new">
+      Try it with your wallet
+    </Link>
+  )
+}
+
+export function ListPage({ sponsor = false }: { sponsor?: boolean }) {
   return (
     <div className="stack">
-      <div>
-        <h1>Vested drops</h1>
-        <p className="lead">
-          Token campaigns that pay out over time. Check if you have an allocation, then claim it into a vesting position you control.
-        </p>
+      <div className="card-head">
+        <div>
+          <h1>Vested drops</h1>
+          <p className="lead">
+            Token campaigns that pay out over time. Check if you have an allocation, then claim it into a vesting position you control.
+          </p>
+        </div>
+        <TryItLink />
       </div>
-      {campaigns.isPending && <Loading label="Loading campaigns…" lines={2} />}
-      {campaigns.isError && <ErrorNotice title="Could not load campaigns" error={campaigns.error} onRetry={() => void campaigns.refetch()} />}
-      {campaigns.data && <CampaignList campaigns={campaigns.data} />}
+      <CampaignList />
+      {sponsor && <SponsorDialog />}
     </div>
   )
 }
@@ -66,8 +79,7 @@ function CampaignView({ policyId, claim }: { policyId: string; claim: boolean })
   }
   return (
     <div className="split">
-      <CampaignDetail campaign={campaign.data} nowMs={Date.now()} />
-      <AllocationSection campaign={campaign.data} />
+      <CampaignDetail campaign={campaign.data} nowMs={Date.now()} aside={<AllocationSection campaign={campaign.data} />} />
       {claim && <ClaimRoute campaign={campaign.data} />}
     </div>
   )

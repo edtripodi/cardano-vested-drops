@@ -3,6 +3,8 @@ import allocationClaimed from '../../../../spec/api-fixtures/allocation-claimed.
 import allocation from '../../../../spec/api-fixtures/allocation.json'
 import campaign from '../../../../spec/api-fixtures/campaign.json'
 import campaigns from '../../../../spec/api-fixtures/campaigns.json'
+import deployment from '../../../../spec/api-fixtures/deployment.json'
+import mismatch from '../../../../spec/api-fixtures/error-campaign-mismatch.json'
 import notFound from '../../../../spec/api-fixtures/error-not-found.json'
 import outOfSync from '../../../../spec/api-fixtures/error-out-of-sync.json'
 import claimPlan from '../../../../spec/api-fixtures/claim-plan.json'
@@ -30,9 +32,18 @@ describe('api client: valid responses', () => {
   it('reads the campaign list', async () => {
     const { api } = apiWith(() => json(campaigns))
     const list = await api.campaigns()
-    expect(list).toHaveLength(2)
-    expect(list[0]?.status).toBe('open')
-    expect(list[0]?.balance.assets[0]?.total).toBe('4700')
+    expect(list.campaigns).toHaveLength(2)
+    expect(list).toMatchObject({ totalCampaigns: 2, limit: 20, offset: 0 })
+    expect(list.campaigns[0]?.status).toBe('open')
+    expect(list.campaigns[0]?.balance.assets[0]?.total).toBe('4700')
+  })
+
+  it('asks for a page and a search in the query, leaving out what is not given', async () => {
+    const { api, fetchFn } = apiWith(() => json(campaigns))
+    await api.campaigns()
+    await api.campaigns({ limit: 4, offset: 8, q: '  vd & co ' })
+    await api.campaigns({ q: '   ' })
+    expect(fetchFn.mock.calls.map((c) => c[0])).toEqual(['/v1/campaigns', '/v1/campaigns?limit=4&offset=8&q=vd+%26+co', '/v1/campaigns'])
   })
 
   it('reads a campaign detail and keeps amounts as strings', async () => {
@@ -159,5 +170,45 @@ describe('api client: URLs', () => {
     const { api, fetchFn } = apiWith(() => json(campaign))
     await api.campaign('../health').catch(() => undefined)
     expect(fetchFn.mock.calls[0]?.[0]).toBe('/v1/campaigns/..%2Fhealth')
+  })
+})
+
+describe('api client: the sponsor calls', () => {
+  it('reads the deployment', async () => {
+    const { api, fetchFn } = apiWith(() => json(deployment))
+    const read = await api.deployment()
+    expect(fetchFn.mock.calls[0]?.[0]).toBe('/v1/deployment')
+    expect(read.limits.maxLeaves).toBe(20)
+    expect(read.settings.utxo.input.outputIndex).toBeGreaterThanOrEqual(0)
+    expect(read.settings.creationFee).toBe('2000000')
+  })
+
+  it('refuses a deployment whose Settings UTxO is missing', async () => {
+    const { settings, ...rest } = deployment
+    const { utxo: _utxo, ...withoutUtxo } = settings
+    const { api } = apiWith(() => json({ ...rest, settings: withoutUtxo }))
+    expect(await api.deployment().catch((e) => e)).toMatchObject({ code: 'BAD_RESPONSE' })
+  })
+
+  it('posts the campaign file as JSON and reads the summary back', async () => {
+    const { api, fetchFn } = apiWith(() => json(campaigns.campaigns[0]))
+    const file = { ref: {}, deps: {}, leaves: [] }
+    const summary = await api.register(file)
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/v1/campaigns')
+    expect(init.method).toBe('POST')
+    expect(new Headers(init.headers).get('content-type')).toBe('application/json')
+    expect(JSON.parse(init.body as string)).toEqual(file)
+    expect(summary.policyId).toBe(campaigns.campaigns[0]!.policyId)
+  })
+
+  it('keeps the relayer’s code when it refuses a registration', async () => {
+    const { api } = apiWith(() => json(mismatch, 422))
+    expect(await api.register({}).catch((e) => e)).toMatchObject({ code: 'CAMPAIGN_MISMATCH', status: 422 })
+  })
+
+  it('keeps NOT_FOUND distinct, which is how a relayer without registration answers', async () => {
+    const { api } = apiWith(() => json({ error: { code: 'NOT_FOUND', message: 'Unknown route.' } }, 404))
+    expect(await api.deployment().catch((e) => e)).toMatchObject({ code: 'NOT_FOUND', status: 404 })
   })
 })

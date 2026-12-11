@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from './app/App'
 import { createMeshClaimEngine } from './features/claim/mesh-engine'
+import { createMeshSponsorEngine } from './features/sponsor/mesh-engine'
 import { currentWallet } from './features/wallet/mesh-session'
 import { meshAdapter } from './features/wallet/mesh-adapter'
 import { createApi } from './shared/api/client'
@@ -17,10 +18,11 @@ try {
   const config = loadConfig(import.meta.env)
   const api = createApi({ baseUrl: config.relayerUrl })
   const claimEngine = createMeshClaimEngine({ api, chainUrl: `${config.relayerUrl}/chain`, wallet: currentWallet })
+  const sponsorEngine = createMeshSponsorEngine({ api, chainUrl: `${config.relayerUrl}/chain`, wallet: currentWallet })
   createRoot(root).render(
     <StrictMode>
       <BrowserRouter>
-        <App adapter={meshAdapter} api={api} claimEngine={claimEngine} />
+        <App adapter={meshAdapter} api={api} claimEngine={claimEngine} sponsorEngine={sponsorEngine} />
       </BrowserRouter>
     </StrictMode>,
   )

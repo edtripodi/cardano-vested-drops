@@ -4,10 +4,11 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { MeshWallet, YaciProvider } from '@meshsdk/core'
+import { MeshWallet, YaciProvider, deserializeAddress, resolveNativeScriptHash } from '@meshsdk/core'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { createServer, type ViteDevServer } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { estimateLovelace } from '../src/features/sponsor/plan'
 import { start, type Spawned } from './processes'
 import { installTestWallet } from './test-wallet'
 
@@ -25,6 +26,7 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
   let appUrl: string
   let relayerUrl: string
   let result: { policyId: string; tokenPolicy: string; tokenName: string; network: unknown }
+  let uploads: string
 
   beforeAll(async () => {
     provider = new YaciProvider(indexerUrl, adminUrl)
@@ -43,6 +45,8 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     // 1. A campaign whose first leaf is this wallet (the off-chain component's command).
     const campaigns = mkdtempSync(resolve(tmpdir(), 'vd-e2e-'))
     stops.push(async () => rmSync(campaigns, { recursive: true, force: true }))
+    uploads = mkdtempSync(resolve(tmpdir(), 'vd-e2e-uploads-'))
+    stops.push(async () => rmSync(uploads, { recursive: true, force: true }))
     const made = await start('npx', ['tsx', 'test-support/e2e-campaign.ts'], {
       cwd: resolve(root, 'off-chain'),
       env: { INDEXER_URL: indexerUrl, YACI_ADMIN_URL: adminUrl, E2E_BENEFICIARY_ADDRESS: address, E2E_CAMPAIGNS_DIR: campaigns },
@@ -55,7 +59,7 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     // 2. The relayer over that devnet.
     const relayer = await start('npx', ['tsx', 'test-support/devnet-main.ts'], {
       cwd: resolve(root, 'relayer'),
-      env: { INDEXER_URL: indexerUrl, CAMPAIGNS_DIR: campaigns, PORT: '0' },
+      env: { INDEXER_URL: indexerUrl, CAMPAIGNS_DIR: campaigns, UPLOADS_DIR: uploads, PORT: '0' },
       ready: /RELAYER_PORT (\d+)/,
       timeoutMs: 60_000,
     })
@@ -142,5 +146,49 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     await page.getByRole('dialog').getByRole('button', { name: /^connect lace$/i }).click()
     await page.getByText(/already claimed/i).waitFor()
     expect(await page.getByRole('link', { name: /review claim/i }).count()).toBe(0)
+  })
+
+  it('creates a test campaign with the connected wallet, registers it, and claims it', async () => {
+    const { page, requests } = await open('/')
+
+    await page.getByRole('button', { name: /account menu/i }).click()
+    await page.getByRole('menuitem', { name: /connect lace/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^connect lace$/i }).click()
+    await page.getByRole('link', { name: /try it with your wallet/i }).click()
+    await page.getByRole('dialog', { name: /try it with your wallet/i }).getByLabel(/amount/i).waitFor()
+    const lovelace = async () => BigInt((await wallet.getBalance()).find((a) => a.unit === 'lovelace')?.quantity ?? '0')
+    const before = await lovelace()
+    await page.getByLabel(/amount/i).fill('777')
+    await page.getByRole('button', { name: /create test campaign/i }).click()
+
+    // Two real signatures (mint, create) and the relayer taking the leaves.
+    await page.getByText(/your test campaign is ready/i).waitFor({ timeout: 300_000 })
+    const created = await lovelace()
+    await page.getByRole('link', { name: /claim your allocation/i }).click()
+
+    const dialog = page.getByRole('dialog', { name: /claim your allocation/i })
+    await dialog.getByRole('button', { name: /^claim 777 vd$/i }).click()
+    await dialog.getByText(/claim confirmed/i).waitFor({ timeout: 180_000 })
+    const claimed = await lovelace()
+    // What the form tells a sponsor to have must cover what the whole flow cost this wallet.
+    const { settings } = (await (await fetch(`${relayerUrl}/v1/deployment`)).json()) as { settings: { creationFee: string } }
+    expect(before - claimed).toBeLessThanOrEqual(estimateLovelace(BigInt(settings.creationFee)))
+
+    // The chain is the proof: the position holds 777 of the token the wallet itself minted.
+    const registered = new URL(page.url()).pathname.split('/')[2]!
+    const detail = (await (await fetch(`${relayerUrl}/v1/campaigns/${registered}`)).json()) as { vestingAddress: string }
+    const unit = resolveNativeScriptHash({ type: 'sig', keyHash: deserializeAddress(address).pubKeyHash }) + '5644'
+    const positions = (await provider.fetchAddressUTxOs(detail.vestingAddress)).filter((u) =>
+      u.output.amount.some((a) => a.unit === unit && a.quantity === '777'),
+    )
+    expect(positions).toHaveLength(1)
+
+    // The registration is the only write the app asks of the relayer; every chain request stays a GET.
+    expect(requests.filter((r) => r.startsWith('POST '))).toEqual(['POST /v1/campaigns'])
+    expect(requests.filter((r) => r.includes(' /chain')).every((r) => r.startsWith('GET '))).toBe(true)
+
+    // The campaign is reachable by its ID but is not in the curated list.
+    const listed = (await (await fetch(`${relayerUrl}/v1/campaigns`)).json()) as { campaigns: { policyId: string }[] }
+    expect(listed.campaigns.map((c) => c.policyId)).not.toContain(registered)
   })
 })

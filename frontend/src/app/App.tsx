@@ -6,6 +6,8 @@ import type { WalletAdapter } from '../features/wallet/adapter'
 import { WalletProvider, useWallet } from '../features/wallet/WalletProvider'
 import type { ClaimEngine } from '../features/claim/engine'
 import { ClaimEngineProvider } from '../features/claim/ClaimEngineProvider'
+import type { SponsorEngine } from '../features/sponsor/engine'
+import { SponsorEngineProvider } from '../features/sponsor/SponsorEngineProvider'
 import { ApiProvider } from '../shared/api/ApiProvider'
 import type { Api } from '../shared/api/client'
 import { createQueryClient } from '../shared/api/query-client'
@@ -62,6 +64,7 @@ function Shell() {
         <ConnectRequestContext value={(name) => setQuestion({ kind: 'connect', name })}>
         <Routes>
           <Route path="/" element={<ListPage />} />
+          <Route path="/sponsor/new" element={<ListPage sponsor />} />
           <Route path="/c/:policyId" element={<DetailPage />} />
           <Route path="/c/:policyId/claim" element={<DetailPage claim />} />
           <Route path="*" element={<NotFoundPage />} />
@@ -111,15 +114,17 @@ function Shell() {
 }
 
 /** The whole app below a router; the wallet adapter and the API are injected so tests (and the E2E) can supply their own. */
-export function App({ adapter, api, claimEngine, queryClient }: { adapter: WalletAdapter; api: Api; claimEngine: ClaimEngine; queryClient?: QueryClient }) {
+export function App({ adapter, api, claimEngine, sponsorEngine, queryClient }: { adapter: WalletAdapter; api: Api; claimEngine: ClaimEngine; sponsorEngine: SponsorEngine; queryClient?: QueryClient }) {
   const [client] = useState(() => queryClient ?? createQueryClient())
   return (
     <QueryClientProvider client={client}>
       <ApiProvider api={api}>
         <ClaimEngineProvider engine={claimEngine}>
-          <WalletProvider adapter={adapter}>
-            <Shell />
-          </WalletProvider>
+          <SponsorEngineProvider engine={sponsorEngine}>
+            <WalletProvider adapter={adapter}>
+              <Shell />
+            </WalletProvider>
+          </SponsorEngineProvider>
         </ClaimEngineProvider>
       </ApiProvider>
     </QueryClientProvider>
