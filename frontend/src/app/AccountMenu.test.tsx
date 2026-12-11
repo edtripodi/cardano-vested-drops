@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { WalletState } from '../features/wallet/wallet-reducer'
-import { AccountMenu } from './AccountMenu'
+import { AccountMenu, menuKeyAction } from './AccountMenu'
 
 const ADDR = 'addr_test1qp2fh9xqmd9hxs3y8w9m4jjsq2ssjqp83dqsqnx4w5n5m7h24nga'
 const states: Record<string, WalletState> = {
@@ -237,9 +237,48 @@ describe('AccountMenu: behaviour', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it.each([
+    ['My positions', '/me'],
+    ['Wallets', '/wallets'],
+  ])('%s is a link to %s and closes the menu on click', async (name, href) => {
+    const { user, button } = setup(states.connected!)
+    await user.click(button)
+    const link = screen.getByRole('menuitem', { name })
+    expect(link).toHaveAttribute('href', href)
+    await user.click(link)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('ignores the keys it has no use for, in the menu and on the avatar', async () => {
+    const { user, button } = setup(states.connected!)
+    button.focus()
+    await user.keyboard('a')
+    expect(screen.queryByRole('menu')).toBeNull()
+    await user.click(button)
+    const first = menuItems()[0]!
+    await user.keyboard('a')
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(first).toHaveFocus()
+  })
+
   it('every menu item is a 2.75rem touch target by class', async () => {
     const { user, button } = setup(states.connected!)
     await user.click(button)
     menuItems().forEach((el) => expect(el).toHaveClass('menu-item'))
+  })
+})
+
+describe('menuKeyAction', () => {
+  it.each([
+    ['Escape', 2, { close: 'refocus' }],
+    ['Tab', 2, { close: 'keep' }],
+    ['ArrowDown', 2, { focus: 3 }],
+    ['ArrowUp', 2, { focus: 1 }],
+    ['ArrowUp', -1, { focus: -1 }],
+    ['Home', 2, { focus: 0 }],
+    ['End', 2, { focus: -1 }],
+    ['a', 2, null],
+  ])('%s with the focus at %i does %j', (key, at, expected) => {
+    expect(menuKeyAction(key, at)).toEqual(expected)
   })
 })
