@@ -263,7 +263,7 @@ export function SponsorDialog() {
     showForm = true
     body = (
       <>
-        <p className="muted small">
+        <p className="muted small d-only">
           Your wallet is the sponsor and the only recipient, from {LIMITS.tokens.min.toLocaleString('en-US')} to{' '}
           {LIMITS.tokens.max.toLocaleString('en-US')} test tokens.
         </p>

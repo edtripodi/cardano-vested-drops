@@ -84,7 +84,11 @@ describe("koiosRequest: what it refuses", () => {
     ["another parameter next to the epoch", () => get("epoch_params", "_epoch_no=1&select=x")],
     ["a query on a POST", () => post("address_info", { _addresses: [ADDRESS] }, "x=1")],
     ["a body that is not JSON", () => post("address_info", "{nope")],
-    ["a body that is not an object", () => post("address_info", [ADDRESS])],
+    ["a body that is an array", () => post("address_info", [ADDRESS])],
+    ["a body that is null", () => post("address_info", "null")],
+    ["a body that is a number", () => post("tx_info", "7")],
+    ["a body that is a string", () => post("address_info", '"text"')],
+    ["a body that is a boolean", () => post("tx_info", "true")],
     ["an unknown field", () => post("address_info", { _addresses: [ADDRESS], _extended: true })],
     ["no address", () => post("address_info", { _addresses: [] })],
     ["two addresses", () => post("address_info", { _addresses: [ADDRESS, ADDRESS] })],
@@ -186,6 +190,14 @@ describe("KoiosProxy", () => {
   it("answers an upstream error when the answer is bigger than the cap", async () => {
     const url = await serve(json(JSON.stringify(["x".repeat(2000)])));
     expect(await failure(new KoiosProxy({ url }, { maxBytes: 1000 }).get("tip", new URLSearchParams()))).toBe("UPSTREAM_UNAVAILABLE");
+  });
+
+  it("takes an answer of exactly the cap and refuses one byte more", async () => {
+    const answer = JSON.stringify(["x".repeat(50)]);
+    const size = Buffer.byteLength(answer);
+    const url = await serve(json(answer));
+    expect(await new KoiosProxy({ url }, { maxBytes: size }).get("tip", new URLSearchParams())).toEqual({ status: 200, body: answer });
+    expect(await failure(new KoiosProxy({ url }, { maxBytes: size - 1 }).get("tip", new URLSearchParams()))).toBe("UPSTREAM_UNAVAILABLE");
   });
 
   it("sends a token only over HTTPS or to this machine", () => {
