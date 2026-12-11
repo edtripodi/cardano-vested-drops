@@ -1,0 +1,52 @@
+{
+  "ref": {
+    "tokenName": "7665737465642d64726f702d64656d6f",
+    "seed": {
+      "txHash": "4f1858a111734fe1bf23b6a33f974db4c29abf66e4d38b6d8c2a421fe80ad7ff",
+      "outputIndex": 1
+    }
+  },
+  "deps": {
+    "vestingScriptHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+    "settingsPolicy": "2a8520c91f4b12cd7338c79404afde150bcdfabb6b8703d9fd7abbaa",
+    "settingsTokenName": "73657474696e6773",
+    "maxCreationFee": "10000000",
+    "maxClaimFee": "2000000"
+  },
+  "scriptRef": {
+    "txHash": "82f7c0f4f1a98b2050e636c58e0aa40f28d18c4690d7d17b0ad404478e7e34aa",
+    "outputIndex": 0
+  },
+  "leaves": [
+    {
+      "beneficiary": "key:4d3a23efb5d87cce8d60a1b562536e5f64734b7893d89c84dbc04baf",
+      "bundle": [
+        {
+          "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+          "name": "5644524f50",
+          "total": "1200"
+        }
+      ]
+    },
+    {
+      "beneficiary": "key:189dc2dd83fb8b455d3f8577e859d4450f1b633a4f5878d351b0ac55",
+      "bundle": [
+        {
+          "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+          "name": "5644524f50",
+          "total": "2500"
+        }
+      ]
+    },
+    {
+      "beneficiary": "key:8eb2fba156e3c5dd9ff012dee42163d4867fa76b2275a5409028f126",
+      "bundle": [
+        {
+          "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+          "name": "5644524f50",
+          "total": "1000"
+        }
+      ]
+    }
+  ]
+}
