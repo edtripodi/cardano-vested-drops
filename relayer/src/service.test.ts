@@ -62,6 +62,17 @@ describe("health", () => {
     sim.failing = true;
     expect(await relayer.health()).toMatchObject({ status: "degraded", nowMs: clock });
   });
+
+  it("says the browser reads the chain through the relayer's proxy unless told otherwise", async () => {
+    expect(await relayer.health()).toMatchObject({ chain: "proxy" });
+  });
+
+  it("says when the browser reads the chain directly, also while degraded", async () => {
+    const direct = new Relayer({ store: storeOf([file]), reader: sim, now: () => clock, chain: "koios" });
+    expect(await direct.health()).toMatchObject({ status: "ok", chain: "koios" });
+    sim.failing = true;
+    expect(await direct.health()).toMatchObject({ status: "degraded", chain: "koios" });
+  });
 });
 
 describe("campaigns", () => {

@@ -1,5 +1,6 @@
 import type { BrowserWallet, NetworkInput, UTxO } from '@meshsdk/core'
 import type { Api } from '../../shared/api/client'
+import { chainProvider } from '../../shared/chain/provider'
 import { classify } from '../claim/classify'
 import { awaitOnChain } from '../claim/confirm'
 import { ClaimError } from '../claim/errors'
@@ -40,7 +41,7 @@ export function createMeshSponsorEngine({ api, chainUrl, wallet: getWallet, netw
         if (!wallet) throw new ClaimError('unknown')
         if ((await wallet.getNetworkId()) !== 0) throw new ClaimError('wrong-network')
         const [mesh, offChain, deployment] = await Promise.all([import('@meshsdk/core'), import('cardano-vested-drops-off-chain'), api.deployment()])
-        const provider = new mesh.BlockfrostProvider(new URL(chainUrl, window.location.origin).toString().replace(/\/+$/, ''))
+        const provider = chainProvider(mesh, { chain: (await api.health()).chain, chainUrl })
         const seen = (txHash: string) => async () => (await provider.fetchUTxOs(txHash)).length > 0
         const send = async (report: Report, step: 'mint' | 'create', built: Sendable) => {
           report.phase(step, 'awaiting-signature')

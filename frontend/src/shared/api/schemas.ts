@@ -15,6 +15,7 @@ const outRef = z.object({ txHash: z.string().regex(/^[0-9a-f]{64}$/), outputInde
 export const healthSchema = z.object({
   status: z.enum(['ok', 'degraded']),
   network: z.literal('preprod'),
+  chain: z.enum(['proxy', 'koios']),
   tipSlot: count,
   nowMs: count,
 })

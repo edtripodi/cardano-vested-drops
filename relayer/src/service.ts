@@ -20,6 +20,8 @@ export type RelayerOptions = {
   now: () => number;
   /** How long list, detail and allocation answers may reuse a sync. */
   cacheMs?: number;
+  /** How a browser reads the chain: through this relayer's proxy, or straight from the public Koios API. */
+  chain?: "proxy" | "koios";
   /**
    * What sponsors may register: the validator parameters of this deployment (a
    * campaign built on other Settings or another vesting script is not ours to
@@ -157,11 +159,12 @@ export class Relayer {
   }
 
   async health() {
+    const chain = this.options.chain ?? "proxy";
     try {
       this.lastSlot = (await this.reader.tip()).slot;
-      return { status: "ok" as const, network: "preprod" as const, tipSlot: this.lastSlot, nowMs: this.now() };
+      return { status: "ok" as const, network: "preprod" as const, chain, tipSlot: this.lastSlot, nowMs: this.now() };
     } catch {
-      return { status: "degraded" as const, network: "preprod" as const, tipSlot: this.lastSlot, nowMs: this.now() };
+      return { status: "degraded" as const, network: "preprod" as const, chain, tipSlot: this.lastSlot, nowMs: this.now() };
     }
   }
 

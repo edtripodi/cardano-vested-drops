@@ -78,7 +78,7 @@ Computed by the relayer from the chain and its clock; exactly one value.
 
 ### `GET /v1/health`
 
-`{ status: "ok" | "degraded", network: "preprod", tipSlot: int, nowMs: int }`. `degraded` when the provider is unreachable. Fixture: `health.json`.
+`{ status: "ok" | "degraded", network: "preprod", chain: "proxy" | "koios", tipSlot: int, nowMs: int }`. `degraded` when the provider is unreachable. `chain` is the API of the relayer's provider, which `GET /v1/chain/{path}` below speaks and so decides which requests a browser builds for it: `proxy` is Blockfrost-compatible (Demeter, Blockfrost), `koios` is Koios. Fixture: `health.json`.
 
 ### `GET /v1/campaigns`
 
@@ -153,12 +153,25 @@ One to `maxClaimsPerTx` (12) beneficiaries, each at most once. Returns a **singl
 
 Errors: `CAMPAIGN_NOT_FOUND` (404), `ALLOCATION_NOT_FOUND` (404), `ALLOCATION_ALREADY_CLAIMED` (409), `CAMPAIGN_NOT_OPEN` (409, status is not `open`), `TREE_OUT_OF_SYNC` (503), `BAD_REQUEST` (400: none, repeated or more than 12 beneficiaries, malformed credential).
 
-### `GET /v1/chain/{path}`
+### `/v1/chain/{path}`
 
-A read-only proxy to the chain provider's Blockfrost-compatible API, so a browser can use Mesh's provider without holding a key. Only `GET`, only the paths of the allowlist below; anything else answers `ROUTE_NOT_ALLOWED` (403). Responses are the provider's, unchanged. Upstream failures answer `UPSTREAM_UNAVAILABLE` (502) without revealing the provider URL.
+A read-only proxy to the chain provider's API, so a browser can use Mesh's provider without holding a key. Which API it speaks is `chain` of `GET /v1/health`. Only the routes below pass; anything else answers `ROUTE_NOT_ALLOWED` (403). Every request to the provider is rebuilt from the values that passed, never forwarded as it came, and the client's headers do not travel. Responses are the provider's, unchanged. Upstream failures answer `UPSTREAM_UNAVAILABLE` (502) without revealing the provider URL.
 
-Initial allowlist (to be confirmed by measurement when the claim is built end to end):
+**`chain: "proxy"`**, only `GET`: a `POST` answers `ROUTE_NOT_ALLOWED`, and a `404` of the provider (an address with nothing on it) comes back as it is. Initial allowlist (to be confirmed by measurement when the claim is built end to end):
 `addresses/{address}/utxos`, `txs/{hash}`, `txs/{hash}/utxos`, `epochs/latest/parameters`, `epochs/{n}/parameters`, `blocks/latest`, `blocks/{hash}`, `assets/{unit}`, `assets/{unit}/addresses`, `accounts/{stake}`.
+
+**`chain: "koios"`**, measured by building a campaign through Mesh's Koios provider. Koios answers its browser preflight but sends no `Access-Control-Allow-Origin` on the real answers, so a browser cannot read it directly: this proxy is the way in, and it needs no key from the client or, for the public API, from the operator.
+
+| Method and path | Request |
+|---|---|
+| `GET tip` | no query |
+| `GET epoch_params` | query `_epoch_no={n}` and nothing else |
+| `POST address_info` | body `{ "_addresses": [address] }`, one preprod address |
+| `POST tx_info` | body `{ "_tx_hashes": [hash] }`, one hash, and optionally `_assets`, `_scripts`, `_bytecode` as booleans |
+
+Only a `200` comes back: Koios answers an address with nothing on it with an empty list, so there is no `404` to pass. A `POST` carries `Content-Type: application/json` (otherwise `BAD_REQUEST`), at most 1 KiB (`PAYLOAD_TOO_LARGE`, 413), no query, and no field beyond those of its row (`BAD_REQUEST`, 400).
+
+The proxy has no cache and no cap on concurrent requests to the provider; the only brake is the per-client rate limit.
 
 Transactions are **not** submitted through the relayer: the claimer's wallet submits them.
 
@@ -173,7 +186,7 @@ Transactions are **not** submitted through the relayer: the claimer's wallet sub
 | 404 | `ALLOCATION_NOT_FOUND` | The credential is not a leaf of the campaign. |
 | 409 | `ALLOCATION_ALREADY_CLAIMED` | The leaf was already claimed. |
 | 409 | `CAMPAIGN_NOT_OPEN` | A claim plan was requested for a campaign that is not `open`. |
-| 413 | `PAYLOAD_TOO_LARGE` | A registration body over the limit. |
+| 413 | `PAYLOAD_TOO_LARGE` | A registration body over the limit, or a `/v1/chain` POST over 1 KiB. |
 | 422 | `CAMPAIGN_MISMATCH` | A registration whose campaign is not on the chain as the file says: not found, another root, or built on other parameters than the deployment's. |
 | 429 | `RATE_LIMITED` | Too many requests from one client. |
 | 500 | `INTERNAL_ERROR` | An unexpected failure of the relayer. The body is always the generic one; the cause is only in the relayer's log. |

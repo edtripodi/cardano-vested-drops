@@ -95,12 +95,12 @@ Nothing has to be deployed to try it, and Aiken is not needed: the compiled blue
 | `PROVIDER` | Key variable | Get it at | Works with `just frontend` |
 |---|---|---|---|
 | `demeter` | `DEMETER_API_KEY` | [demeter.run](https://demeter.run) (a preprod key) | yes |
-| `blockfrost` | `BLOCKFROST_PROJECT_ID` | [blockfrost.io](https://blockfrost.io) (a preprod project) | yes |
-| `koios` | `KOIOS_TOKEN`, optional | [koios.rest](https://koios.rest) | no |
+| `blockfrost` | `BLOCKFROST_PROJECT_ID` | [blockfrost.io](https://blockfrost.io): on 11 December 2026 its sign-up page said it no longer accepts new accounts, so only an existing project works | yes |
+| `koios` | none: the public API needs no key; `KOIOS_TOKEN` is optional | [koios.rest](https://koios.rest) | yes |
 
-The browser reads the chain through the relayer, so the provider's key never reaches it, and the relayer forwards only the routes of Blockfrost's API. With `koios` the relayer and the deployment script read the chain, but the app cannot: use `demeter` or `blockfrost` for `just frontend`.
+The browser reads the chain through the relayer, so the provider's key never reaches it, and the relayer forwards only the few routes the app needs, rebuilt from validated values ([`spec/api.md`](spec/api.md)). Koios cannot be read from a browser directly (its answers carry no CORS header), which is why its routes go through the relayer too. With no key at all, `PROVIDER=koios just frontend` is the way to try the app.
 
-What was run: the demo and the runs below used Demeter. Koios was run read-only against preprod, without a token: the relayer's sync of the demo campaign gives the same state as with Demeter, and a dry run of the deployment script builds the same transaction. Blockfrost was run only against a local stand-in server, not against its real API.
+What was run: the demo and the runs below used Demeter. Koios was run read-only against preprod, without a token: the relayer's sync of the demo campaign gives the same state as with Demeter, a dry run of the deployment script builds the same transaction, and Mesh's Koios provider reading through the relayer's proxy returns the same UTxOs, protocol parameters and transaction outputs as reading Koios directly. A claim signed with a wallet through the Koios path has not been run; submitting a transaction through Koios has not either (the wallet submits). Blockfrost was run only against a local stand-in server, not against its real API.
 
 ### Repeat the deployment
 
@@ -190,7 +190,7 @@ just -f relayer/Justfile start    # serves on 127.0.0.1:8787
 just -f relayer/Justfile test     # the preprod smoke runs only when DEMETER_API_KEY is set
 ```
 
-Known limits: preprod only; the state is rebuilt from the chain at each start; the chain proxy shares the rate limit of the other routes, and it exists only for providers that speak Blockfrost's API (Demeter and Blockfrost), so with Koios `/v1/chain` is off.
+Known limits: preprod only; the state is rebuilt from the chain at each start; the chain proxy shares the rate limit of the other routes, and each provider kind (Blockfrost-compatible or Koios) has its own short list of routes.
 
 ## Third-party components
 

@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
 import { ApiError } from "./errors.js";
-import type { ChainProxy } from "./proxy.js";
+import type { ChainRead } from "./proxy.js";
 import { RateLimiter } from "./rate-limit.js";
 import { LIST_LIMITS, type ListQuery, MAX_REGISTER_BYTES, type Relayer } from "./service.js";
 
@@ -50,13 +50,15 @@ export type AppOptions = {
   /** The one origin whose browsers may read the API. */
   allowedOrigin?: string | null;
   /** Reads of the chain for the browser; without it `/v1/chain` does not exist. */
-  chainProxy?: ChainProxy;
+  chainProxy?: ChainRead;
   limit?: { perMinute: number; now: () => number; addressOf: (c: Context) => string; maxClients?: number };
   /** Registrations per client per minute: each one costs reads of the chain, so it has its own, lower limit. */
   registerPerMinute?: number;
 };
 
 const MAX_CLIENTS = 10_000;
+/** The biggest request a browser sends the chain: a hash or an address with a few flags. */
+const MAX_CHAIN_BODY_BYTES = 1024;
 
 /**
  * The HTTP face of the relayer: spec/api.md. The routes only read the request
@@ -133,6 +135,18 @@ export function createApp(relayer: Relayer, options: AppOptions = {}): Hono {
       const { status, body } = await chainProxy.get(c.req.path.slice("/v1/chain/".length), new URL(c.req.url).searchParams);
       return c.body(body, status, { "Content-Type": "application/json" });
     };
+    if (chainProxy.post !== undefined) {
+      const send = chainProxy.post.bind(chainProxy);
+      app.post(
+        "/v1/chain/*",
+        bodyLimit({ maxSize: MAX_CHAIN_BODY_BYTES, onError: (c) => c.json(new ApiError("PAYLOAD_TOO_LARGE").body(), 413) }),
+        async (c) => {
+          if (!(c.req.header("content-type") ?? "").toLowerCase().startsWith("application/json")) throw new ApiError("BAD_REQUEST");
+          const { status, body } = await send(c.req.path.slice("/v1/chain/".length), new URL(c.req.url).searchParams, await c.req.text());
+          return c.body(body, status, { "Content-Type": "application/json" });
+        },
+      );
+    }
     app.all("/v1/chain/*", read);
   }
 

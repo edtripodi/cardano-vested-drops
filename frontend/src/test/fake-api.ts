@@ -36,7 +36,7 @@ export function pageOf(all: typeof fixtures.campaigns, { limit = 20, offset = 0,
 /** An `Api` that answers from the fixtures; every method is a spy and can be overridden. */
 export function fakeApi(overrides: Partial<Api> = {}): Api {
   return {
-    health: vi.fn(async () => ({ status: 'ok' as const, network: 'preprod' as const, tipSlot: 1, nowMs: 1 })),
+    health: vi.fn(async () => ({ status: 'ok' as const, network: 'preprod' as const, chain: 'proxy' as const, tipSlot: 1, nowMs: 1 })),
     campaigns: vi.fn(async (query?: ListQuery) => pageOf(fixtures.campaigns, query)),
     campaign: vi.fn(async () => fixtures.campaign),
     allocation: vi.fn(async () => fixtures.allocation),

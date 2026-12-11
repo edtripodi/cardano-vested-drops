@@ -1,4 +1,4 @@
-import { DEFAULT_KEY_HEADER, type RemoteProvider } from "cardano-vested-drops-off-chain/node";
+import { DEFAULT_KEY_HEADER } from "cardano-vested-drops-off-chain/node";
 
 import { ApiError } from "./errors.js";
 
@@ -6,11 +6,11 @@ import { ApiError } from "./errors.js";
 // it. Only the routes of spec/api.md §4 pass, each segment checked, and the
 // query is rebuilt from the few parameters Mesh sends, never forwarded as given.
 
-const ADDRESS = /^addr_test1[0-9a-z]{20,120}$/;
+export const ADDRESS = /^addr_test1[0-9a-z]{20,120}$/;
 const STAKE = /^stake_test1[0-9a-z]{20,100}$/;
-const HASH = /^[0-9a-f]{64}$/;
+export const HASH = /^[0-9a-f]{64}$/;
 const UNIT = /^[0-9a-f]{56,120}$/;
-const EPOCH = /^[0-9]{1,6}$/;
+export const EPOCH = /^[0-9]{1,6}$/;
 
 const ROUTES: (string | RegExp)[][] = [
   ["addresses", ADDRESS, "utxos"],
@@ -53,10 +53,10 @@ export function chainRoute(path: string, query: URLSearchParams): string {
   return pairs.length === 0 ? path : `${path}?${pairs.join("&")}`;
 }
 
-const DEFAULT_TIMEOUT_MS = 10_000;
-const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
+export const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 
-async function readCapped(response: Response, maxBytes: number): Promise<string> {
+export async function readCapped(response: Response, maxBytes: number): Promise<string> {
   const reader = response.body?.getReader();
   if (reader === undefined) return "";
   const chunks: Uint8Array[] = [];
@@ -74,7 +74,13 @@ async function readCapped(response: Response, maxBytes: number): Promise<string>
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export class ChainProxy {
+/** What the app asks of a chain proxy: reads of the provider, and for those that need it, POSTs. */
+export type ChainRead = {
+  get(path: string, query: URLSearchParams): Promise<{ status: 200 | 404; body: string }>;
+  post?(path: string, query: URLSearchParams, body: string): Promise<{ status: 200; body: string }>;
+};
+
+export class ChainProxy implements ChainRead {
   private readonly base: string;
   private readonly apiKey: string;
   private readonly keyHeader: string;
@@ -130,13 +136,4 @@ export class ChainProxy {
       throw new ApiError("UPSTREAM_UNAVAILABLE");
     }
   }
-}
-
-/**
- * The browser reads the chain through the proxy only where the provider speaks
- * Blockfrost's API, which is the shape of the routes it forwards. With Koios the
- * relayer still reads the chain for itself, and `/v1/chain` does not exist.
- */
-export function chainProxyFor(provider: RemoteProvider): ChainProxy | undefined {
-  return provider.kind === "blockfrost" ? new ChainProxy(provider) : undefined;
 }

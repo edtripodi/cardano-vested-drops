@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { createProvider } from "cardano-vested-drops-off-chain/node";
 
 import { ConfigError, loadConfig } from "./config.js";
-import { chainProxyFor } from "./proxy.js";
+import { chainProxyFor } from "./chain-proxy.js";
 import { providerReader } from "./reader.js";
 import { RegistryError, loadStore } from "./registry.js";
 import { loadUploads, withUploads } from "./uploads.js";
@@ -25,7 +25,6 @@ try {
   const proxy = chainProxyFor(config.provider);
   const { port } = await startServer({ config, store, reader, registration, proxy });
   console.log(`relayer listening on http://${config.host}:${port} with ${curated.list().length} campaign(s) and ${uploads.size} registered`);
-  if (proxy === undefined) console.log("this provider has no browser proxy: /v1/chain is off, so a browser cannot read the chain through this relayer");
 } catch (error) {
   if (error instanceof ConfigError || error instanceof RegistryError) {
     console.error(error.message);

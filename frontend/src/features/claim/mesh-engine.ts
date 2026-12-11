@@ -1,5 +1,6 @@
 import type { BrowserWallet, NetworkInput } from '@meshsdk/core'
 import type { Api } from '../../shared/api/client'
+import { chainProvider } from '../../shared/chain/provider'
 import { classify } from './classify'
 import { awaitOnChain } from './confirm'
 import type { ClaimEngine } from './engine'
@@ -36,7 +37,7 @@ export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet, networ
         if (!wallet) throw new ClaimError('unknown')
         if ((await wallet.getNetworkId()) !== 0) throw new ClaimError('wrong-network')
         const [mesh, offChain, { verifyPlan }] = await Promise.all([import('@meshsdk/core'), import('cardano-vested-drops-off-chain'), import('./verify')])
-        const provider = new mesh.BlockfrostProvider(new URL(chainUrl, window.location.origin).toString().replace(/\/+$/, ''))
+        const provider = chainProvider(mesh, { chain: health.chain, chainUrl })
         const contract = new offChain.CampaignContract({
           provider,
           network,

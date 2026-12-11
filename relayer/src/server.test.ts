@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Config } from "./config.js";
 import { parseCampaignFile, storeOf } from "./registry.js";
-import { ChainProxy } from "./proxy.js";
+import { ChainProxy, type ChainRead } from "./proxy.js";
+import { KoiosProxy } from "./koios-proxy.js";
 import { startServer } from "./server.js";
 import { shapeErrors } from "./shape.js";
 import { SimChain } from "../test/sim-chain.js";
@@ -41,7 +42,7 @@ afterEach(async () => {
   running = undefined;
 });
 
-const start = async (overrides: Partial<Config> = {}, lines: string[] = [], proxy?: ChainProxy) => {
+const start = async (overrides: Partial<Config> = {}, lines: string[] = [], proxy?: ChainRead) => {
   const sim = await SimChain.started(file);
   running = await startServer({
     config: config(overrides),
@@ -96,12 +97,88 @@ describe("the chain proxy over a real socket", () => {
   });
 });
 
+describe("the Koios proxy over a real socket", () => {
+  let provider: Server | undefined;
+  let seen: { method?: string; url?: string; headers: IncomingMessage["headers"]; body: string }[] = [];
+  afterEach(async () => {
+    await new Promise<void>((done) => {
+      if (provider === undefined) return done();
+      provider.close(() => done());
+      provider.closeAllConnections();
+    });
+    provider = undefined;
+    seen = [];
+  });
+
+  const koios = async () => {
+    provider = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        seen.push({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString("utf8") });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end('[{"ok":true}]');
+      });
+    });
+    await new Promise<void>((ready) => provider!.listen(0, "127.0.0.1", ready));
+    return start({ rateLimitPerMinute: 100 }, [], new KoiosProxy({ url: `http://127.0.0.1:${(provider.address() as AddressInfo).port}/api/v1` }));
+  };
+  const ADDRESS = "addr_test1wpc9h00pfzcmsde7q9zulpexqs9v4tmn4ch30htt5lz49ys2r0342";
+  const asJson = (body: string) => ({ method: "POST", headers: { "content-type": "application/json" }, body });
+
+  it("reads the chain for the browser, with a GET and with a POST, forwarding nothing of the client's", async () => {
+    const base = await koios();
+    const tip = await fetch(`${base}/v1/chain/tip`, { headers: { authorization: "Bearer client", cookie: "a=b" } });
+    expect(await tip.json()).toEqual([{ ok: true }]);
+    const utxos = await fetch(`${base}/v1/chain/address_info`, asJson(JSON.stringify({ _addresses: [ADDRESS] })));
+    expect(utxos.status).toBe(200);
+    expect(await utxos.json()).toEqual([{ ok: true }]);
+    expect(seen.map((r) => `${r.method} ${r.url}`)).toEqual(["GET /api/v1/tip", "POST /api/v1/address_info"]);
+    expect(seen[1]!.body).toBe(JSON.stringify({ _addresses: [ADDRESS] }));
+    for (const r of seen) {
+      expect(r.headers.authorization).toBeUndefined();
+      expect(r.headers.cookie).toBeUndefined();
+    }
+  });
+
+  it("answers a POST that is not JSON, too big or outside the list without asking the provider", async () => {
+    const base = await koios();
+    const plain = await fetch(`${base}/v1/chain/address_info`, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" });
+    expect(plain.status).toBe(400);
+    const big = await fetch(`${base}/v1/chain/address_info`, asJson(JSON.stringify({ _addresses: [ADDRESS], pad: "x".repeat(5000) })));
+    expect(big.status).toBe(413);
+    expect((await big.json()).error.code).toBe("PAYLOAD_TOO_LARGE");
+    const route = await fetch(`${base}/v1/chain/submittx`, asJson("{}"));
+    expect(route.status).toBe(403);
+    const shape = await fetch(`${base}/v1/chain/tx_info`, asJson("{}"));
+    expect(shape.status).toBe(400);
+    const verb = await fetch(`${base}/v1/chain/tip`, { method: "DELETE" });
+    expect(verb.status).toBe(403);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("refuses every POST when the provider is the Blockfrost kind", async () => {
+    const base = await start({}, [], new ChainProxy({ url: "http://127.0.0.1:1", apiKey: "relayer-key-123" }));
+    const response = await fetch(`${base}/v1/chain/blocks/latest`, asJson("{}"));
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("ROUTE_NOT_ALLOWED");
+  });
+});
+
 describe("startServer", () => {
   it("listens on the configured address and answers the health route like its fixture", async () => {
     const base = await start();
     const response = await fetch(`${base}/v1/health`);
     expect(response.status).toBe(200);
     expect(shapeErrors(await response.json(), fixture("health"))).toEqual([]);
+  });
+
+  it("tells the browser to read the chain itself when the provider is Koios, and through the proxy otherwise", async () => {
+    const koios = await start({ provider: { kind: "koios", url: "https://example.invalid" } });
+    expect(await (await fetch(`${koios}/v1/health`)).json()).toMatchObject({ chain: "koios" });
+    await running!.close();
+    const blockfrost = await start();
+    expect(await (await fetch(`${blockfrost}/v1/health`)).json()).toMatchObject({ chain: "proxy" });
   });
 
   it("binds the configured host, not every interface", async () => {
