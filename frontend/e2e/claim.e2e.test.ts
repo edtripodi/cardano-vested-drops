@@ -2,6 +2,7 @@
 // chain and the signature are the real ones. Only the browser extension is
 // replaced, by a wallet that signs with a MeshWallet (see test-wallet.ts).
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { MeshWallet, YaciProvider, deserializeAddress, resolveNativeScriptHash } from '@meshsdk/core'
@@ -15,7 +16,9 @@ import { installTestWallet } from './test-wallet'
 const root = resolve(import.meta.dirname, '../..')
 const indexerUrl = (process.env.INDEXER_URL ?? '').trim()
 const adminUrl = (process.env.YACI_ADMIN_URL ?? 'http://localhost:10000').trim()
-const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(existsSync)
+// E2E_BROWSER picks the browser (Brave, for one); without it the first Chrome or Chromium found is used.
+const chrome = [process.env.E2E_BROWSER, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find((path) => path && existsSync(path))
+const axeSource = createRequire(import.meta.url).resolve('axe-core')
 
 ;(indexerUrl && chrome ? describe : describe.skip)('claim in the browser on a devnet', () => {
   const stops: (() => Promise<void>)[] = []
@@ -107,6 +110,35 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     return { page, requests }
   }
 
+  // axe in this real browser, contrast included, on each dialog the flow opens. The verdict is read in the last test,
+  // so a finding does not cut the flow short: its steps depend on one another.
+  const a11y: string[] = []
+  async function checkA11y(page: Page, label: string) {
+    if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ path: axeSource })
+    const found = await page.evaluate(async () => {
+      const axe = (window as unknown as { axe: { run: (root: Element) => Promise<{ violations: { id: string; nodes: { target: string[] }[] }[] }> } }).axe
+      const result = await axe.run(document.querySelector('dialog[open]')!)
+      return result.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))
+    })
+    a11y.push(...found.map((f) => `${label}: ${f}`))
+  }
+
+  // On a phone the page does not draw the campaign ID, so the name of the link is where it lives: two campaigns of one
+  // token would otherwise read the same.
+  it('keeps the campaign ID in the name of its link where the page does not draw it', async () => {
+    const { page } = await open('/')
+    await page.setViewportSize({ width: 420, height: 729 })
+    const id = new RegExp(`${result.policyId.slice(0, 10)}…${result.policyId.slice(-6)}`)
+    const link = page.getByRole('link', { name: id })
+    await link.waitFor()
+    const hidden = (await link.locator('.sr-narrow').boundingBox())!
+    expect(hidden.width).toBeLessThanOrEqual(1)
+    expect(hidden.height).toBeLessThanOrEqual(1)
+    // The check can fail: with the ID taken out of the page as before, the link no longer carries it.
+    await page.addStyleTag({ content: '.card.link .sr-narrow { display: none }' })
+    expect(await page.getByRole('link', { name: id }).count()).toBe(0)
+  })
+
   // The Wallets page with the real wallet: what it shows is what the wallet answered (network and address), and
   // the page fits both reference viewports without scrolling (the footer is structure and is left out).
   it('lists the wallet, connects and disconnects it, and fits a phone and a desktop without vertical scroll', async () => {
@@ -154,6 +186,8 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     await page.getByRole('link', { name: /review claim/i }).click()
 
     const dialog = page.getByRole('dialog', { name: /claim your allocation/i })
+    await dialog.getByRole('button', { name: /^claim 1,200 drop$/i }).waitFor()
+    await checkA11y(page, 'claim dialog')
     await dialog.getByRole('button', { name: /^claim 1,200 drop$/i }).click()
     await dialog.getByText(/claim confirmed/i).waitFor({ timeout: 180_000 })
 
@@ -223,6 +257,7 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     taken = BigInt((await dialog.locator('.amount').innerText()).match(/^([\d,]+) /)![1]!.replace(/,/g, ''))
     expect(taken).toBeGreaterThan(0n)
     expect(taken).toBeLessThan(1200n)
+    await checkA11y(page, 'withdraw dialog')
     await dialog.getByRole('button', { name: /^withdraw [\d,]+ drop$/i }).click()
     await dialog.getByText(/withdrawal confirmed/i).waitFor({ timeout: 240_000 })
 
@@ -275,6 +310,7 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     await page.getByRole('dialog').getByRole('button', { name: /^connect lace$/i }).click()
     await page.getByRole('link', { name: /try it with your wallet/i }).click()
     await page.getByRole('dialog', { name: /try it with your wallet/i }).getByLabel(/amount/i).waitFor()
+    await checkA11y(page, 'test-campaign dialog')
     const lovelace = async () => BigInt((await wallet.getBalance()).find((a) => a.unit === 'lovelace')?.quantity ?? '0')
     const before = await lovelace()
     await page.getByLabel(/amount/i).fill('777')
@@ -309,5 +345,9 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     // The campaign is reachable by its ID but is not in the curated list.
     const listed = (await (await fetch(`${relayerUrl}/v1/campaigns`)).json()) as { campaigns: { policyId: string }[] }
     expect(listed.campaigns.map((c) => c.policyId)).not.toContain(registered)
+  })
+
+  it('found no accessibility violation in the dialogs it opened', () => {
+    expect(a11y).toEqual([])
   })
 })
