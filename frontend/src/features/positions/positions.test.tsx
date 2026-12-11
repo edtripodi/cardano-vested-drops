@@ -103,6 +103,16 @@ describe('my positions', () => {
     expect(fold).toHaveTextContent(fixtures.positions.positions[0]!.utxo.txHash.slice(0, 8))
   })
 
+  it('names the withdraw button and the details of each position by its output, so two positions of one token can be told apart', async () => {
+    const api = fakeApi({ positions: vi.fn(async () => ({ positions: manyPositions(2), total: 2, limit: 4, offset: 0, truncated: false })) })
+    const { main } = setup({ api })
+    await main().findAllByRole('listitem')
+    for (const output of ['00000000…000000#0', '00000000…000001#0']) {
+      expect(main().getByRole('button', { name: `Withdraw from this VDROP position ${output}` })).toBeInTheDocument()
+      expect(main().getByRole('group', { name: `Details of VDROP position ${output}` })).toBeInTheDocument()
+    }
+  })
+
   it('pages: the next four are the next offset, and the counter says where it is', async () => {
     const all = manyPositions(9)
     const api = fakeApi({ positions: vi.fn(async (_h, { limit = 50, offset = 0 } = {}) => ({ positions: all.slice(offset, offset + limit), total: 9, limit, offset, truncated: false })) })

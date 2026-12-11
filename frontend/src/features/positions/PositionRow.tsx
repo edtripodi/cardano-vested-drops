@@ -18,6 +18,7 @@ export function PositionRow({ position, nowMs }: { position: Position; nowMs: nu
   const [agreed, setAgreed] = useState<PositionView | null>(null)
   const phase = PHASES[view.phase]
   const id = `pos-${position.utxo.txHash}-${position.utxo.outputIndex}`
+  const output = `${shorten(position.utxo.txHash, 8, 6)}#${position.utxo.outputIndex}`
   return (
     <li className="card position">
       <span className="card-head">
@@ -43,13 +44,15 @@ export function PositionRow({ position, nowMs }: { position: Position; nowMs: nu
       </dl>
       <details className="fold plain" aria-labelledby={id}>
         <summary>
-          <h3 id={id}>Details</h3>
+          <h3 id={id}>
+            Details <span className="sr">of {tokenOf(position)} position {output}</span>
+          </h3>
         </summary>
         <dl className="kv">
           <div>
             <dt>Output</dt>
             <dd className="mono" title={`${position.utxo.txHash}#${position.utxo.outputIndex}`}>
-              {shorten(position.utxo.txHash, 8, 6)}#{position.utxo.outputIndex}
+              {output}
             </dd>
           </div>
           <div>
@@ -61,7 +64,7 @@ export function PositionRow({ position, nowMs }: { position: Position; nowMs: nu
         </dl>
       </details>
       {view.canWithdraw && (
-        <button type="button" className="btn secondary withdraw" aria-label={`Withdraw from this ${tokenOf(position)} position`} onClick={() => setAgreed(positionView(position, Date.now()))}>
+        <button type="button" className="btn secondary withdraw" aria-label={`Withdraw from this ${tokenOf(position)} position ${output}`} onClick={() => setAgreed(positionView(position, Date.now()))}>
           Withdraw
         </button>
       )}
