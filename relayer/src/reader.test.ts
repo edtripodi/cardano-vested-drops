@@ -1,3 +1,4 @@
+import { KoiosProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { UpstreamError } from "./chain.js";
@@ -80,6 +81,25 @@ describe("providerReader", () => {
     );
     expect(await reader.txsAt("addr_test1x")).toEqual([{ hash: "02".repeat(32), slot: 300, index: 4 }]);
     expect(asked).toMatchObject({ order: "asc" });
+  });
+
+  it("asks Koios for the order by the name it understands, since it answers 400 to `asc` and Mesh hides that as an empty list", async () => {
+    let asked: unknown;
+    const koios = Object.assign(Object.create(KoiosProvider.prototype), {
+      fetchAddressTxs: async (_address: string, options: unknown) => {
+        asked = options;
+        return [{ hash: "02".repeat(32), slot: "300", index: 4 }];
+      },
+    });
+    expect(await providerReader(koios).txsAt("addr_test1x")).toHaveLength(1);
+    expect(asked).toMatchObject({ order: "block_height.asc" });
+  });
+
+  it("returns the outputs of a transaction by ascending index, whatever order the provider uses", async () => {
+    const reader = providerReader(
+      fake({ fetchUTxOs: async () => [utxo("aa".repeat(32), 2), utxo("aa".repeat(32), 0), utxo("aa".repeat(32), 1)] }),
+    );
+    expect((await reader.outputsOf("aa".repeat(32))).map((o) => o.input.outputIndex)).toEqual([0, 1, 2]);
   });
 
   it("maps the outputs of a transaction, with their script hash", async () => {

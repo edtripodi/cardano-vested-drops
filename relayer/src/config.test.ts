@@ -73,6 +73,17 @@ describe("loadConfig", () => {
     expect(failure({ PROVIDER: "infura", DEMETER_API_KEY: KEY }).message).toMatch(/^PROVIDER:.*demeter.*blockfrost/);
   });
 
+  it("accepts Koios with or without a token, and never prints the token", () => {
+    expect(loadConfig({ PROVIDER: "koios" }).provider).toMatchObject({
+      kind: "koios",
+      url: "https://preprod.koios.rest/api/v1",
+    });
+    const withToken = loadConfig({ PROVIDER: "koios", KOIOS_TOKEN: "koiosTESTTOKEN" }).provider;
+    expect(JSON.stringify(withToken)).not.toContain("koiosTESTTOKEN");
+    expect((withToken as { apiKey?: string }).apiKey).toBe("koiosTESTTOKEN");
+    expect(failure({ PROVIDER: "koios", KOIOS_TOKEN: "bad token" }).message).toContain("KOIOS_TOKEN");
+  });
+
   it("needs the provider key and says which variable is missing", () => {
     expect(failure({}).message).toContain("DEMETER_API_KEY");
     expect(failure({ DEMETER_API_KEY: "" }).message).toContain("DEMETER_API_KEY");

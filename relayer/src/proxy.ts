@@ -1,4 +1,4 @@
-import { DEFAULT_KEY_HEADER } from "cardano-vested-drops-off-chain/node";
+import { DEFAULT_KEY_HEADER, type RemoteProvider } from "cardano-vested-drops-off-chain/node";
 
 import { ApiError } from "./errors.js";
 
@@ -130,4 +130,13 @@ export class ChainProxy {
       throw new ApiError("UPSTREAM_UNAVAILABLE");
     }
   }
+}
+
+/**
+ * The browser reads the chain through the proxy only where the provider speaks
+ * Blockfrost's API, which is the shape of the routes it forwards. With Koios the
+ * relayer still reads the chain for itself, and `/v1/chain` does not exist.
+ */
+export function chainProxyFor(provider: RemoteProvider): ChainProxy | undefined {
+  return provider.kind === "blockfrost" ? new ChainProxy(provider) : undefined;
 }

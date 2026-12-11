@@ -1,3 +1,4 @@
+import { KoiosProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -199,5 +200,60 @@ describe("the provider is chosen with PROVIDER", () => {
     const error = await http.get("/blocks/latest").catch((e: unknown) => e);
     expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain(BLOCKFROST_ID);
     expect(inspect(error, { depth: 6 })).not.toContain(BLOCKFROST_ID);
+  });
+});
+
+describe("Koios", () => {
+  const TOKEN = "koiosTESTTOKEN0000000000000000";
+  const headersOf = (provider: unknown) => httpOf(provider).defaults.headers as unknown as Record<string, unknown>;
+  const providerOf = (vars: Record<string, string>) => {
+    const result = resolved({ PROVIDER: "koios", ...vars });
+    if (!result.ok) throw new Error("expected a resolved environment");
+    return result.env.provider;
+  };
+
+  it("needs no token, and sends no Authorization header without one", () => {
+    const config = providerOf({});
+    expect(config).toMatchObject({ kind: "koios", url: "https://preprod.koios.rest/api/v1" });
+    const provider = createProvider(config);
+    expect(provider).toBeInstanceOf(KoiosProvider);
+    expect(httpOf(provider).defaults.baseURL).toBe("https://preprod.koios.rest/api/v1");
+    expect(headersOf(provider).Authorization).toBeUndefined();
+  });
+
+  it("sends a token as a bearer header and keeps it out of the config", () => {
+    const config = providerOf({ KOIOS_TOKEN: TOKEN });
+    expect(JSON.stringify(config)).not.toContain(TOKEN);
+    expect(headersOf(createProvider(config)).Authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("strips the token from request errors", async () => {
+    const http = httpOf(createProvider(providerOf({ KOIOS_TOKEN: TOKEN })));
+    http.defaults.adapter = async () => {
+      throw Object.assign(new Error("boom"), {
+        config: { headers: { Authorization: `Bearer ${TOKEN}` } },
+        request: { _header: `Authorization: Bearer ${TOKEN}` },
+      });
+    };
+    const error = await http.get("/tip").catch((e: unknown) => e);
+    expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain(TOKEN);
+    expect(inspect(error, { depth: 6 })).not.toContain(TOKEN);
+  });
+
+  it("refuses a token with characters a header cannot carry, and one over plain HTTP", () => {
+    const result = resolved({ PROVIDER: "koios", KOIOS_TOKEN: "bad token\r\nx-evil: 1" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.missing.join(" ")).toContain("KOIOS_TOKEN");
+    const insecure = Object.defineProperty({ kind: "koios" as const, url: "http://example.test" }, "apiKey", {
+      value: TOKEN,
+      enumerable: false,
+    });
+    expect(() => createProvider(insecure)).toThrow(/non-HTTPS/);
+  });
+
+  it("uses the api host on mainnet and lists itself among the providers", () => {
+    expect(providerOf({ CARDANO_NETWORK: "mainnet" })).toMatchObject({ url: "https://api.koios.rest/api/v1" });
+    const wrong = resolved({ PROVIDER: "infura" });
+    expect(!wrong.ok && wrong.missing.join(" ")).toMatch(/demeter, blockfrost, koios/);
   });
 });

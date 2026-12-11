@@ -1,4 +1,4 @@
-import type { IFetcher, UTxO } from "@meshsdk/core";
+import { type IFetcher, KoiosProvider, type UTxO } from "@meshsdk/core";
 
 import { type ChainReader, type ChainUtxo, UpstreamError } from "./chain.js";
 
@@ -21,6 +21,12 @@ function toChainUtxo({ input, output }: UTxO): ChainUtxo {
     },
   };
 }
+
+/**
+ * Koios names an ordering after its column and answers 400 to `asc`, which Mesh hides as an empty
+ * list: a campaign would then show no claims at all. Mesh types only Blockfrost's names.
+ */
+const oldestFirst = (provider: Provider): "asc" => (provider instanceof KoiosProvider ? ("block_height.asc" as "asc") : "asc");
 
 /** The reader over a Mesh provider. Every failure, and every wait over `timeoutMs`, becomes an `UpstreamError`. */
 export function providerReader(provider: Provider, timeoutMs = TIMEOUT_MS): ChainReader {
@@ -60,13 +66,17 @@ export function providerReader(provider: Provider, timeoutMs = TIMEOUT_MS): Chai
 
     txsAt: (address) =>
       guarded(async () =>
-        (await provider.fetchAddressTxs(address, { order: "asc" })).map((tx) => ({
+        (await provider.fetchAddressTxs(address, { order: oldestFirst(provider) })).map((tx) => ({
           hash: tx.hash,
           slot: Number(tx.slot),
           index: tx.index,
         })),
       ),
 
-    outputsOf: (hash) => guarded(async () => (await provider.fetchUTxOs(hash)).map(toChainUtxo)),
+    // By index: the sync reads the claims that follow the campaign's own output, and Koios lists them backwards.
+    outputsOf: (hash) =>
+      guarded(async () =>
+        (await provider.fetchUTxOs(hash)).map(toChainUtxo).sort((a, b) => a.input.outputIndex - b.input.outputIndex),
+      ),
   };
 }

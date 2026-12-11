@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ApiError } from "./errors.js";
-import { ChainProxy, chainRoute } from "./proxy.js";
+import { ChainProxy, chainProxyFor, chainRoute } from "./proxy.js";
 
 const ADDRESS = "addr_test1wpc9h00pfzcmsde7q9zulpexqs9v4tmn4ch30htt5lz49ys2r0342";
 const STAKE = "stake_test1uqehkck0lajq8gr28t9uxnuvgcqrc6070x3k9r8048z8y5gssrtvn";
@@ -142,6 +142,12 @@ describe("ChainProxy", () => {
     expect(seen.url).toBe("/api/v0/blocks/latest");
     expect(seen.headers?.project_id).toBe(KEY);
     expect(seen.headers?.["dmtr-api-key"]).toBeUndefined();
+  });
+
+  it("serves the browser only through a provider that speaks Blockfrost's API", () => {
+    const blockfrost = { kind: "blockfrost" as const, url: "https://provider.example", apiKey: KEY, keyHeader: "project_id" };
+    expect(chainProxyFor(blockfrost)).toBeInstanceOf(ChainProxy);
+    expect(chainProxyFor({ kind: "koios", url: "https://preprod.koios.rest/api/v1" })).toBeUndefined();
   });
 
   it("returns the body of a 200 exactly as the provider sent it", async () => {
