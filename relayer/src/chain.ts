@@ -28,6 +28,8 @@ export interface ChainReader {
   tip(): Promise<{ slot: number }>;
   /** The output that holds this asset (a one-of-a-kind token), or null if nobody does. */
   utxoHolding(unit: string): Promise<ChainUtxo | null>;
+  /** Every unspent output at the address, in any order. */
+  utxosAt(address: string): Promise<ChainUtxo[]>;
   /** Every transaction that touched the address, in any order. */
   txsAt(address: string): Promise<ChainTxRef[]>;
   /** The outputs of a transaction. */

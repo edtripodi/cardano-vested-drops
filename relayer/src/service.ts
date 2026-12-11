@@ -4,6 +4,7 @@ import {
   type CampaignDeps,
   type Credential,
   decodeSettingsDatum,
+  decodeVestingDatum,
 } from "cardano-vested-drops-off-chain";
 
 import { type ChainReader, type ChainUtxo, UpstreamError } from "./chain.js";
@@ -54,6 +55,39 @@ function searchText(file: CampaignFile): string {
     searchTexts.set(file, text);
   }
   return text;
+}
+
+/** What `/v1/positions` reads and keeps: spec/api.md §4. */
+const POSITIONS = { cacheMs: 10_000, failureMs: 2_000, maxRead: 1_000 };
+/** A page of positions is at most `maxLimit`; `maxOffset` is how many outputs of the address are read. */
+export const POSITION_LIMITS = { maxLimit: 50, maxOffset: POSITIONS.maxRead };
+
+export type PositionsQuery = { limit: number; offset: number };
+const KEY_HASH = /^[0-9a-f]{56}$/;
+
+type PositionsAnswer = { positions: ReturnType<typeof positionApi>[]; total: number; limit: number; offset: number; truncated: boolean };
+
+type Decoded = { utxo: ChainUtxo; datum: ReturnType<typeof decodeVestingDatum> };
+/** What the relayer keeps of an address: the positions of its first `maxRead` outputs, and how many outputs it had. */
+type Listing = { entries: Decoded[]; total: number };
+
+const byOutput = (a: ChainUtxo, b: ChainUtxo) =>
+  a.input.txHash < b.input.txHash ? -1 : a.input.txHash > b.input.txHash ? 1 : a.input.outputIndex - b.input.outputIndex;
+
+function positionApi(utxo: ChainUtxo, datum: ReturnType<typeof decodeVestingDatum>) {
+  return {
+    utxo: { txHash: utxo.input.txHash, outputIndex: utxo.input.outputIndex },
+    value: utxo.output.amount.map(({ unit, quantity }) => ({ unit, quantity })),
+    vesting: datum.vesting.map((a) => ({
+      unit: a.policy === "" && a.name === "" ? "lovelace" : a.policy + a.name,
+      total: a.total.toString(),
+    })),
+    beneficiary: { kind: datum.beneficiary.kind, hash: datum.beneficiary.hash },
+    locker: { kind: datum.locker.kind, hash: datum.locker.hash },
+    startMs: datum.startMs,
+    endMs: datum.endMs,
+    recoveryMs: datum.recoveryMs,
+  };
 }
 
 export const MAX_UPLOAD_LEAVES = 20;
@@ -298,6 +332,66 @@ export class Relayer {
       ...core,
       settings,
       scriptUtxo,
+    };
+  }
+
+  private readonly listings = new Map<string, { at: number; ttl: number; value: Promise<Listing> }>();
+
+  /**
+   * The positions at a vesting address, read at most once in `POSITIONS.cacheMs` whoever asks. A failure is
+   * kept for `POSITIONS.failureMs`: the read it replaces may still be running, and each new request must
+   * not start another. Only what was decoded is kept, never the raw list, which anyone can make long.
+   */
+  private listing(address: string): Promise<Listing> {
+    const now = this.now();
+    const kept = this.listings.get(address);
+    if (kept !== undefined && now - kept.at >= 0 && now - kept.at < kept.ttl) return kept.value;
+    const entry = {
+      at: now,
+      ttl: POSITIONS.cacheMs,
+      value: this.reader.utxosAt(address).then((utxos): Listing => {
+        const entries: Decoded[] = [];
+        for (const utxo of utxos.sort(byOutput).slice(0, POSITIONS.maxRead)) {
+          if (utxo.output.plutusData === undefined) continue;
+          try {
+            entries.push({ utxo, datum: decodeVestingDatum(utxo.output.plutusData) });
+          } catch {
+            // Anyone may send an output with any datum to the script address: what is not a position is not listed.
+          }
+        }
+        return { entries, total: utxos.length };
+      }),
+    };
+    this.listings.set(address, entry);
+    entry.value.catch(() => {
+      entry.at = this.now();
+      entry.ttl = POSITIONS.failureMs;
+    });
+    return entry.value;
+  }
+
+  /**
+   * One page of the vesting positions of a payment-key hash, most urgent first. The chain is read at most once in
+   * `POSITIONS.cacheMs` per vesting address, so a position already withdrawn may show for that long.
+   */
+  async positions(beneficiary: string, query: Partial<PositionsQuery> = {}): Promise<PositionsAnswer> {
+    if (!KEY_HASH.test(beneficiary)) throw new ApiError("BAD_REQUEST");
+    const { limit = POSITION_LIMITS.maxLimit, offset = 0 } = query;
+    return this.upstream(() => this.readPositions(beneficiary, limit, offset));
+  }
+
+  private async readPositions(beneficiary: string, limit: number, offset: number): Promise<PositionsAnswer> {
+    const hashes = new Set(this.options.store.list().map((file) => file.deps.vestingScriptHash));
+    const listings = await Promise.all([...hashes].map((hash) => this.listing(credentialAddress({ kind: "script", hash }))));
+    const own = listings.flatMap((l) => l.entries).filter((e) => e.datum.beneficiary.hash === beneficiary);
+    own.sort((a, b) => a.datum.recoveryMs - b.datum.recoveryMs || byOutput(a.utxo, b.utxo));
+    return {
+      positions: own.slice(offset, offset + limit).map(({ utxo, datum }) => positionApi(utxo, datum)),
+      total: own.length,
+      limit,
+      offset,
+      // A provider that cuts its list at the limit looks like one that has exactly that many.
+      truncated: listings.some((l) => l.total >= POSITIONS.maxRead),
     };
   }
 

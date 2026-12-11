@@ -31,6 +31,7 @@ type SimTx = {
 export class SimChain implements ChainReader {
   readonly txs: SimTx[] = [];
   readonly outputsAsked: string[] = [];
+  readonly utxosAsked: string[] = [];
   slot = 5_000_000;
   failing = false;
   private holder: ChainUtxo | null = null;
@@ -184,6 +185,14 @@ export class SimChain implements ChainReader {
   async utxoHolding(unit: string) {
     this.check();
     return unit === this.unit ? this.holder : (this.extraHolders.get(unit) ?? null);
+  }
+
+  async utxosAt(address: string) {
+    this.check();
+    this.utxosAsked.push(address);
+    return [...this.txs.flatMap((t) => t.outputs), ...[...this.planted.values()].flat()].filter(
+      (o) => o.output.address === address,
+    );
   }
 
   async txsAt(address: string): Promise<ChainTxRef[]> {

@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { ApiError } from "./errors.js";
 import type { ChainRead } from "./proxy.js";
 import { RateLimiter } from "./rate-limit.js";
-import { LIST_LIMITS, type ListQuery, MAX_REGISTER_BYTES, type Relayer } from "./service.js";
+import { LIST_LIMITS, type ListQuery, MAX_REGISTER_BYTES, POSITION_LIMITS, type PositionsQuery, type Relayer } from "./service.js";
 
 const POLICY_ID = /^[0-9a-f]{56}$/;
 
@@ -13,32 +13,45 @@ const policyOf = (value: string): string => {
   return value;
 };
 
+/** A query parameter given at most once; a repeated one is refused, never guessed. */
+function oneParam(c: Context, name: string): string | undefined {
+  const values = c.req.queries(name);
+  if (values === undefined) return undefined;
+  if (values.length !== 1) throw new ApiError("BAD_REQUEST");
+  return values[0];
+}
+
+function integerParam(c: Context, name: string, min: number, max: number): number | undefined {
+  const raw = oneParam(c, name);
+  if (raw === undefined) return undefined;
+  if (!/^[0-9]{1,7}$/.test(raw)) throw new ApiError("BAD_REQUEST");
+  const n = Number(raw);
+  if (n < min || n > max) throw new ApiError("BAD_REQUEST");
+  return n;
+}
+
 /** `limit`, `offset` and `q` of the list, each at most once; anything else is refused, never guessed. */
 function listQueryOf(c: Context): Partial<ListQuery> {
   const out: Partial<ListQuery> = {};
-  const one = (name: string): string | undefined => {
-    const values = c.req.queries(name);
-    if (values === undefined) return undefined;
-    if (values.length !== 1) throw new ApiError("BAD_REQUEST");
-    return values[0];
-  };
-  const integer = (name: string, min: number, max: number): number | undefined => {
-    const raw = one(name);
-    if (raw === undefined) return undefined;
-    if (!/^[0-9]{1,7}$/.test(raw)) throw new ApiError("BAD_REQUEST");
-    const n = Number(raw);
-    if (n < min || n > max) throw new ApiError("BAD_REQUEST");
-    return n;
-  };
-  const limit = integer("limit", 1, LIST_LIMITS.maxLimit);
-  const offset = integer("offset", 0, LIST_LIMITS.maxOffset);
-  const q = one("q");
+  const limit = integerParam(c, "limit", 1, LIST_LIMITS.maxLimit);
+  const offset = integerParam(c, "offset", 0, LIST_LIMITS.maxOffset);
+  const q = oneParam(c, "q");
   if (limit !== undefined) out.limit = limit;
   if (offset !== undefined) out.offset = offset;
   if (q !== undefined) {
     if (q.length > LIST_LIMITS.maxQuery || !/^[\x20-\x7e]*$/.test(q)) throw new ApiError("BAD_REQUEST");
     out.q = q;
   }
+  return out;
+}
+
+/** `limit` and `offset` of a page of positions. */
+function pageQueryOf(c: Context): Partial<PositionsQuery> {
+  const out: Partial<PositionsQuery> = {};
+  const limit = integerParam(c, "limit", 1, POSITION_LIMITS.maxLimit);
+  const offset = integerParam(c, "offset", 0, POSITION_LIMITS.maxOffset);
+  if (limit !== undefined) out.limit = limit;
+  if (offset !== undefined) out.offset = offset;
   return out;
 }
 
@@ -105,6 +118,7 @@ export function createApp(relayer: Relayer, options: AppOptions = {}): Hono {
   app.get("/v1/campaigns/:policyId/allocations/:credential", async (c) =>
     c.json(await relayer.allocation(policyOf(c.req.param("policyId")), c.req.param("credential"))),
   );
+  app.get("/v1/positions/:beneficiary", async (c) => c.json(await relayer.positions(c.req.param("beneficiary"), pageQueryOf(c))));
   app.get("/v1/campaigns/:policyId/claim-plan", async (c) =>
     c.json(await relayer.claimPlan(policyOf(c.req.param("policyId")), c.req.queries("beneficiary") ?? [])),
   );

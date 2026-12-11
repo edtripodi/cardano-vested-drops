@@ -153,6 +153,37 @@ One to `maxClaimsPerTx` (12) beneficiaries, each at most once. Returns a **singl
 
 Errors: `CAMPAIGN_NOT_FOUND` (404), `ALLOCATION_NOT_FOUND` (404), `ALLOCATION_ALREADY_CLAIMED` (409), `CAMPAIGN_NOT_OPEN` (409, status is not `open`), `TREE_OUT_OF_SYNC` (503), `BAD_REQUEST` (400: none, repeated or more than 12 beneficiaries, malformed credential).
 
+### `GET /v1/positions/{beneficiary}`
+
+The vesting positions of one beneficiary, across every campaign of the deployment (they all pay to the one vesting address). `{beneficiary}` is a payment-key hash, 56 lowercase hex characters: the credential of a wallet, not a `key:` credential. Query, each parameter at most once, anything else in the query ignored:
+
+| Parameter | Meaning | Default | Allowed |
+|---|---|---|---|
+| `limit` | positions in the page | 50 | integer 1 to 50 |
+| `offset` | positions to skip | 0 | integer 0 to 1000 |
+
+A path or a value outside this, or a repeated parameter, is `BAD_REQUEST` (400) and the chain is not read. `total` counts all the positions found for the beneficiary, not those in the page; an `offset` past the end is an empty page.
+
+```
+{ positions: Position[], total: int, limit: int, offset: int, truncated: bool }
+Position { utxo: OutRef,
+           value: { unit, quantity: amount }[],               // what the output holds: ada and the vesting assets
+           vesting: { unit, total: amount }[],                // what the schedule releases; `unit` is `"lovelace"` or `policy ‖ name`
+           beneficiary: { kind: "key" | "script", hash: hex }, // who may withdraw; `script` has no withdraw in this client
+           locker: { kind: "key" | "script", hash: hex },     // who locked it; may recover it after `recoveryMs`
+           startMs: int, endMs: int, recoveryMs: int }
+```
+
+The server returns what the chain says and nothing computed from the time: how much has unlocked, what is still locked and what can be withdrawn depend on the clock, so the client works them out (`withdrawable` of the off-chain package). That is also what keeps the answer the same for everyone and cacheable.
+
+- **Order**: ascending `recoveryMs` (the most urgent first), ties by `txHash`, then `outputIndex` as a number; fixed by the server so that a page of the client is stable.
+- **Which outputs**: the unspent outputs at the vesting address whose inline datum is a vesting datum with this beneficiary. Outputs with no datum or a datum of another shape are not positions and are left out. Everything is listed, including positions fully unlocked or past their recovery date.
+- **Limits**: the relayer reads at most 1000 outputs of the vesting address (in `txHash`, `outputIndex` order) and lists the positions among them. `truncated` is `true` if that read left outputs out, or if the address holds 1000 outputs or more (a provider that cuts its own list at the limit looks the same as one that has exactly that many); then `total` counts only what was read, and an empty page with `truncated: true` means "not seen", not "none". Anyone can send outputs to a script address, so the 1000 can be filled by others; paging reaches every position among those read, but not one beyond them.
+- **Script beneficiaries**: positions are matched by the hash alone, so a position whose beneficiary is a script is listed too, with `beneficiary.kind` `"script"`. A wallet's payment-key hash is not a script hash, so asking with a wallet's hash finds key beneficiaries; a client shows a `script` position without a withdraw action, because withdrawing needs that script's authorisation, which this API does not model.
+- **Freshness**: the relayer reads the outputs of the vesting address at most once in 10 seconds, whoever asks and whatever hash they ask for (so a flood of different hashes costs the provider one read), so a position that was just withdrawn may still be listed for up to 10 seconds. If the provider fails, the failure is also kept for 2 seconds, so a slow provider is not asked again by every request. A client waits for its own transaction by asking again until the output it spent is gone or its value changed, and never shows a withdrawal as confirmed before that.
+
+Fixture: `positions.json`. Errors: `BAD_REQUEST` (400), `UPSTREAM_UNAVAILABLE` (502).
+
 ### `/v1/chain/{path}`
 
 A read-only proxy to the chain provider's API, so a browser can use Mesh's provider without holding a key. Which API it speaks is `chain` of `GET /v1/health`. Only the routes below pass; anything else answers `ROUTE_NOT_ALLOWED` (403). Every request to the provider is rebuilt from the values that passed, never forwarded as it came, and the client's headers do not travel. Responses are the provider's, unchanged. Upstream failures answer `UPSTREAM_UNAVAILABLE` (502) without revealing the provider URL.
@@ -225,6 +256,7 @@ Item 1 makes a relayer that lies about the campaign detectable; the validator ma
 | `campaign.json` | `GET /v1/campaigns/{policyId}` |
 | `allocation.json`, `allocation-claimed.json` | `GET …/allocations/{credential}` |
 | `claim-plan.json` | `GET …/claim-plan` |
+| `positions.json` | `GET /v1/positions/{beneficiary}` |
 | `deployment.json` | `GET /v1/deployment` |
 | `error-not-found.json`, `error-out-of-sync.json`, `error-campaign-mismatch.json` | error bodies |
 

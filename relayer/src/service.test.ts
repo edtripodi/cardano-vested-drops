@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { type Credential } from "cardano-vested-drops-off-chain";
+import { serializeData } from "@meshsdk/core";
+import { type Credential, vestingDatumData } from "cardano-vested-drops-off-chain";
 
 import { ApiError } from "./errors.js";
 import { credentialId } from "./credential.js";
@@ -8,7 +9,7 @@ import { parseCampaignFile } from "./registry.js";
 import { Relayer } from "./service.js";
 import { shapeErrors } from "./shape.js";
 import { storeOf } from "./registry.js";
-import { SimChain } from "../test/sim-chain.js";
+import { AUTHORITY, SimChain } from "../test/sim-chain.js";
 
 const fixture = (name: string): any =>
   JSON.parse(readFileSync(new URL(`../../spec/api-fixtures/${name}.json`, import.meta.url), "utf8"));
@@ -383,5 +384,181 @@ describe("campaign page: settings are read once per cache window", () => {
     await fails(relayer.campaign(file.policyId), "UPSTREAM_UNAVAILABLE");
     sim.failing = false;
     expect((await relayer.campaign(file.policyId)).policyId).toBe(file.policyId);
+  });
+});
+
+describe("positions", () => {
+  const position = (txHash: string, outputIndex: number, beneficiary: Credential, recoveryMs: number, plutusData?: string) => ({
+    input: { txHash, outputIndex },
+    output: {
+      address: sim.vestingAddress,
+      amount: [{ unit: "lovelace", quantity: "4000000" }],
+      plutusData:
+        plutusData ?? serializeData(vestingDatumData({ beneficiary, bundle: [] }, AUTHORITY, 0, 0, recoveryMs)),
+    },
+  });
+  const hash = (n: number) => n.toString(16).padStart(64, "0");
+
+  it("lists the positions of the beneficiary and none of the others", async () => {
+    await sim.claim([A, B]);
+    const { positions, truncated } = await relayer.positions(A.hash);
+    expect(truncated).toBe(false);
+    expect(positions).toHaveLength(1);
+    expect(positions[0]).toMatchObject({
+      utxo: { outputIndex: 1 },
+      beneficiary: { kind: "key", hash: A.hash },
+      locker: { kind: "key", hash: AUTHORITY.hash },
+      startMs: 1_000,
+      endMs: 601_000,
+      recoveryMs: 901_000,
+    });
+    expect(positions[0]!.value).toContainEqual({ unit: "lovelace", quantity: "4000000" });
+    const leaf = file.leaves.find((l) => credentialId(l.beneficiary) === idA)!;
+    expect(positions[0]!.vesting).toEqual(
+      leaf.bundle.map((a) => ({ unit: a.policy + a.name, total: a.total.toString() })),
+    );
+  });
+
+  it("says whether the beneficiary is a key or a script, and matches either by its hash", async () => {
+    const script: Credential = { kind: "script", hash: "ee".repeat(28) };
+    sim.plant(position(hash(2), 0, script, 300));
+    const { positions } = await relayer.positions(script.hash);
+    expect(positions.map((p) => p.beneficiary)).toEqual([script]);
+  });
+
+  it("answers an empty list, not an error, to a beneficiary with no position", async () => {
+    expect(await relayer.positions("cd".repeat(28))).toEqual({ positions: [], total: 0, limit: 50, offset: 0, truncated: false });
+  });
+
+  it("puts the most urgent first, and breaks a tie by transaction and index so a page is stable", async () => {
+    sim.plant(position(hash(3), 0, A, 500));
+    sim.plant(position(hash(2), 1, A, 300));
+    sim.plant(position(hash(2), 0, A, 300));
+    const { positions } = await relayer.positions(A.hash);
+    expect(positions.map((p) => `${p.recoveryMs} ${p.utxo.txHash.slice(-1)}#${p.utxo.outputIndex}`)).toEqual([
+      "300 2#0",
+      "300 2#1",
+      "500 3#0",
+    ]);
+  });
+
+  it("breaks a tie by the output index as a number, so 2 comes before 10", async () => {
+    sim.plant(position(hash(2), 10, A, 300));
+    sim.plant(position(hash(2), 2, A, 300));
+    const { positions } = await relayer.positions(A.hash);
+    expect(positions.map((p) => p.utxo.outputIndex)).toEqual([2, 10]);
+  });
+
+  it("leaves out the outputs at the address that are not positions: no datum, or a datum of another shape", async () => {
+    sim.plant(position(hash(2), 0, A, 300));
+    sim.plant({ input: { txHash: hash(3), outputIndex: 0 }, output: { address: sim.vestingAddress, amount: [] } });
+    sim.plant(position(hash(4), 0, A, 300, "d87980"));
+    const { positions } = await relayer.positions(A.hash);
+    expect(positions.map((p) => p.utxo.txHash)).toEqual([hash(2)]);
+  });
+
+  it("returns a page of at most 50 by default, with the total, and the next page by offset", async () => {
+    for (let i = 1; i <= 51; i++) sim.plant(position(hash(i), 0, A, 1_000 + i));
+    const first = await relayer.positions(A.hash);
+    expect(first).toMatchObject({ total: 51, limit: 50, offset: 0, truncated: false });
+    expect(first.positions).toHaveLength(50);
+    expect(first.positions[0]!.recoveryMs).toBe(1_001);
+    const second = await relayer.positions(A.hash, { offset: 50 });
+    expect(second).toMatchObject({ total: 51, limit: 50, offset: 50 });
+    expect(second.positions.map((p) => p.recoveryMs)).toEqual([1_051]);
+  });
+
+  it("pages by limit and offset over the same stable order, and an offset past the end is an empty page with the total", async () => {
+    for (let i = 1; i <= 7; i++) sim.plant(position(hash(i), 0, A, 1_000 + i));
+    const page = await relayer.positions(A.hash, { limit: 3, offset: 2 });
+    expect(page.positions.map((p) => p.recoveryMs)).toEqual([1_003, 1_004, 1_005]);
+    expect(page).toMatchObject({ total: 7, limit: 3, offset: 2 });
+    expect(await relayer.positions(A.hash, { offset: 900 })).toMatchObject({ positions: [], total: 7, offset: 900 });
+  });
+
+  it("does not flag the 50 of a page: only a read cut short is `truncated`", async () => {
+    for (let i = 1; i <= 50; i++) sim.plant(position(hash(i), 0, A, 1_000 + i));
+    expect(await relayer.positions(A.hash)).toMatchObject({ total: 50, truncated: false });
+  });
+
+  it("reads at most 1000 outputs of the address, in transaction order, and says so when there are more", async () => {
+    for (let i = 1; i <= 1000; i++) sim.plant(position(hash(i), 0, B, 1_000));
+    sim.plant(position("ff".repeat(32), 0, A, 1_000));
+    expect(await relayer.positions(A.hash)).toEqual({ positions: [], total: 0, limit: 50, offset: 0, truncated: true });
+  });
+
+  it("does not flag 999 outputs, and flags 1000, since a provider that cuts its list there would look the same", async () => {
+    for (let i = 1; i <= 998; i++) sim.plant(position(hash(i), 0, B, 1_000));
+    sim.plant(position("ff".repeat(32), 0, A, 1_000));
+    expect(await relayer.positions(A.hash)).toMatchObject({ positions: [{}], truncated: false });
+    clock += 10_000;
+    sim.plant(position("fe".repeat(32), 0, B, 1_000));
+    expect((await relayer.positions(A.hash)).truncated).toBe(true);
+  });
+
+  it("reads the address once in 10 seconds whoever asks, and again after", async () => {
+    sim.plant(position(hash(2), 0, A, 300));
+    await relayer.positions(A.hash);
+    clock += 9_999;
+    await relayer.positions(A.hash);
+    await relayer.positions(B.hash);
+    await relayer.positions("cd".repeat(28));
+    expect(sim.utxosAsked).toHaveLength(1);
+    clock += 1;
+    await relayer.positions(B.hash);
+    expect(sim.utxosAsked).toHaveLength(2);
+  });
+
+  it("answers each beneficiary from the one listing, so a new hash costs the provider nothing", async () => {
+    await sim.claim([A, B]);
+    expect((await relayer.positions(A.hash)).positions).toHaveLength(1);
+    expect((await relayer.positions(B.hash)).positions).toHaveLength(1);
+    expect((await relayer.positions("cd".repeat(28))).positions).toHaveLength(0);
+    expect(sim.utxosAsked).toHaveLength(1);
+  });
+
+  it("reads again when the clock goes back, instead of trusting an answer from the future", async () => {
+    await relayer.positions(A.hash);
+    clock -= 1;
+    await relayer.positions(A.hash);
+    expect(sim.utxosAsked).toHaveLength(2);
+  });
+
+  it("shares one read between requests that arrive together", async () => {
+    await Promise.all([relayer.positions(A.hash), relayer.positions(A.hash)]);
+    expect(sim.utxosAsked).toHaveLength(1);
+  });
+
+  it("does not ask a provider that just failed again for 2 seconds, then tries again", async () => {
+    sim.failing = true;
+    await fails(relayer.positions(A.hash), "UPSTREAM_UNAVAILABLE");
+    sim.failing = false;
+    await fails(relayer.positions(B.hash), "UPSTREAM_UNAVAILABLE");
+    expect(sim.utxosAsked).toHaveLength(0);
+    clock += 2_000;
+    expect(await relayer.positions(A.hash)).toEqual({ positions: [], total: 0, limit: 50, offset: 0, truncated: false });
+    expect(sim.utxosAsked).toHaveLength(1);
+  });
+
+  it("keeps in memory the positions it decoded and not the raw outputs it read", async () => {
+    for (let i = 1; i <= 30; i++) {
+      sim.plant({ input: { txHash: hash(i), outputIndex: 0 }, output: { address: sim.vestingAddress, amount: [], plutusData: "d87980" } });
+    }
+    sim.plant(position(hash(99), 0, A, 300));
+    await relayer.positions(A.hash);
+    const kept = (relayer as unknown as { listings: Map<string, { value: Promise<{ entries: unknown[] }> }> }).listings;
+    expect((await [...kept.values()][0]!.value).entries).toHaveLength(1);
+  });
+
+  it("refuses a beneficiary that is not a 56-character lowercase hash, without reading the chain", async () => {
+    for (const bad of ["", "ab", "AB".repeat(28), "zz".repeat(28), "ab".repeat(29), `key:${"ab".repeat(28)}`]) {
+      await fails(relayer.positions(bad), "BAD_REQUEST");
+    }
+    expect(sim.utxosAsked).toHaveLength(0);
+  });
+
+  it("reads each vesting address once, whatever the number of campaigns that share it", async () => {
+    await relayer.positions(A.hash);
+    expect(sim.utxosAsked).toEqual([sim.vestingAddress]);
   });
 });

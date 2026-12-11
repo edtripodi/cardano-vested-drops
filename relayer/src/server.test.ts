@@ -212,6 +212,19 @@ describe("startServer", () => {
     expect((await via("2.2.2.2")).status).toBe(200);
   });
 
+  it("serves positions over a real socket, refuses a malformed hash, and counts them in the limit of the client", async () => {
+    const base = await start({ rateLimitPerMinute: 3 });
+    const ask = (hash: string) => fetch(`${base}/v1/positions/${hash}`);
+    const first = await ask("ab".repeat(28));
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ positions: [], total: 0, limit: 50, offset: 0, truncated: false });
+    expect((await ask("nope")).status).toBe(400);
+    expect((await ask("cd".repeat(28))).status).toBe(200);
+    const refused = await ask("ef".repeat(28));
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBeTruthy();
+  });
+
   it("serves a campaign over a real socket and logs the request without its query", async () => {
     const lines: string[] = [];
     const base = await start({}, lines);

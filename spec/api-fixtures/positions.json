@@ -1,0 +1,74 @@
+{
+  "positions": [
+    {
+      "utxo": {
+        "txHash": "0000000000000000000000000000000000000000000000000000000000000002",
+        "outputIndex": 1
+      },
+      "value": [
+        {
+          "unit": "lovelace",
+          "quantity": "4000000"
+        },
+        {
+          "unit": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f5644524f50",
+          "quantity": "1000"
+        }
+      ],
+      "vesting": [
+        {
+          "unit": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f5644524f50",
+          "total": "1000"
+        }
+      ],
+      "beneficiary": {
+        "kind": "key",
+        "hash": "2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db"
+      },
+      "locker": {
+        "kind": "key",
+        "hash": "abababababababababababababababababababababababababababab"
+      },
+      "startMs": 1000,
+      "endMs": 601000,
+      "recoveryMs": 901000
+    },
+    {
+      "utxo": {
+        "txHash": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+        "outputIndex": 0
+      },
+      "value": [
+        {
+          "unit": "lovelace",
+          "quantity": "2000000"
+        },
+        {
+          "unit": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f5644524f50",
+          "quantity": "1000"
+        }
+      ],
+      "vesting": [
+        {
+          "unit": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f5644524f50",
+          "total": "1000"
+        }
+      ],
+      "beneficiary": {
+        "kind": "key",
+        "hash": "2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db"
+      },
+      "locker": {
+        "kind": "key",
+        "hash": "abababababababababababababababababababababababababababab"
+      },
+      "startMs": 1797000000000,
+      "endMs": 1797086400000,
+      "recoveryMs": 1797691200000
+    }
+  ],
+  "total": 2,
+  "limit": 50,
+  "offset": 0,
+  "truncated": false
+}

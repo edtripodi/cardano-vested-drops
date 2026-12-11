@@ -69,6 +69,37 @@ describe("providerReader", () => {
     expect(await reader.utxoHolding("ee".repeat(28) + "01")).toBeNull();
   });
 
+  it("lists the unspent outputs of an address with their inline datum, and nothing else of the provider", async () => {
+    let asked: unknown[] = [];
+    const reader = providerReader(
+      fake({
+        fetchAddressUTxOs: async (...args: unknown[]) => {
+          asked = args;
+          return [utxo("aa".repeat(32), 1, { plutusData: "d87980" }), utxo("bb".repeat(32), 0)];
+        },
+      }),
+    );
+    const found = await reader.utxosAt("addr_test1x");
+    expect(asked).toEqual(["addr_test1x"]);
+    expect(found.map((u) => u.input)).toEqual([
+      { txHash: "aa".repeat(32), outputIndex: 1 },
+      { txHash: "bb".repeat(32), outputIndex: 0 },
+    ]);
+    expect(found[0]!.output.plutusData).toBe("d87980");
+    expect(found[0]!.output).not.toHaveProperty("dataHash");
+    expect(found[1]!.output).not.toHaveProperty("plutusData");
+  });
+
+  it("answers an empty list for an address with no outputs, and an upstream error when the provider fails", async () => {
+    expect(await providerReader(fake({ fetchAddressUTxOs: async () => [] })).utxosAt("addr_test1x")).toEqual([]);
+    const boom = fake({
+      fetchAddressUTxOs: async () => {
+        throw new Error("GET https://cardano-preprod.example/KEY123 failed");
+      },
+    });
+    await expect(providerReader(boom).utxosAt("addr_test1x")).rejects.toBeInstanceOf(UpstreamError);
+  });
+
   it("lists the transactions of an address with their slot and index, oldest first as asked", async () => {
     let asked: unknown;
     const reader = providerReader(

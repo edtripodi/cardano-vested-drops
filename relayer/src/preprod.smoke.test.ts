@@ -55,6 +55,22 @@ describe.skipIf(KEY === undefined || KEY === "")("the demo campaign on preprod",
     expect(detail.settings.feeAddress).toMatch(/^addr_test1/);
   }, 120_000);
 
+  it("lists the positions the claims created, with their datum, and nothing for a hash that has none", async () => {
+    const relayer = new Relayer({ store: storeOf([file]), reader, now: () => Date.now() });
+    const [first] = campaign.beneficiaries as string[];
+    const { positions, truncated } = await relayer.positions(first!);
+    expect(truncated).toBe(false);
+    expect(positions.length).toBeGreaterThan(0);
+    for (const p of positions) {
+      expect(p.beneficiary).toEqual({ kind: "key", hash: first });
+      expect(p.vesting.length).toBeGreaterThan(0);
+      expect(p.startMs).toBeLessThan(p.endMs);
+      expect(p.endMs).toBeLessThan(p.recoveryMs);
+      expect(p.value.some((a) => a.unit === "lovelace")).toBe(true);
+    }
+    expect(await relayer.positions("00".repeat(28))).toEqual({ positions: [], total: 0, limit: 50, offset: 0, truncated: false });
+  }, 120_000);
+
   it("reads the chain through the proxy: a block, the campaign output, and an address with nothing", async () => {
     const proxy = new ChainProxy({ url: "https://cardano-preprod.blockfrost-m1.dmtr.host", apiKey: KEY }, { timeoutMs: 30_000 });
     const none = new URLSearchParams();
