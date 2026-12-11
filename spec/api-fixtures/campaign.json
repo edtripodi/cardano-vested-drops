@@ -1,0 +1,60 @@
+{
+  "policyId": "705bbde148b1b8373e0145cf8726040acaaf73ae2f17dd6ba7c55292",
+  "address": "addr_test1wpc9h00pfzcmsde7q9zulpexqs9v4tmn4ch30htt5lz49ys2r0342",
+  "status": "open",
+  "claimDeadlineMs": 1797785916599,
+  "leavesTotal": 3,
+  "leavesClaimed": 0,
+  "balance": {
+    "lovelace": "11000000",
+    "assets": [
+      {
+        "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+        "name": "5644524f50",
+        "total": "4700"
+      }
+    ]
+  },
+  "ref": {
+    "tokenName": "7665737465642d64726f702d64656d6f",
+    "seed": {
+      "txHash": "87f2a636cdd24ff8549f79ed52b366029cc0515346dcfac6c484574d180040fa",
+      "outputIndex": 0
+    }
+  },
+  "deps": {
+    "vestingScriptHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+    "settingsPolicy": "2a8520c91f4b12cd7338c79404afde150bcdfabb6b8703d9fd7abbaa",
+    "settingsTokenName": "73657474696e6773",
+    "maxCreationFee": "10000000",
+    "maxClaimFee": "2000000"
+  },
+  "datum": {
+    "root": "602a7d54282672a91e19c2098e362f605ffe8b417f3870c330f861c22cc5cc99",
+    "authority": "key:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "durationMs": 86400000,
+    "graceMs": 86400000,
+    "claimDeadlineMs": 1797785916599,
+    "maxRangeWidthMs": 600000,
+    "reserve": "2000000",
+    "allocated": [
+      {
+        "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+        "name": "5644524f50",
+        "total": "4700"
+      }
+    ],
+    "leaves": 3,
+    "maxClaimsPerTx": 12
+  },
+  "settings": {
+    "creationFee": "2000000",
+    "claimFee": "500000",
+    "feeAddress": "addr_test1vrhwamhwamhwamhwamhwamhwamhwamhwamhwamhwamhwams8feqqp"
+  },
+  "vestingAddress": "addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq",
+  "scriptRef": {
+    "txHash": "e0567720cd74c6f44bf6a2d74cc24cce0057c4097e3e0cfd1d2a13cab32edd18",
+    "outputIndex": 0
+  }
+}

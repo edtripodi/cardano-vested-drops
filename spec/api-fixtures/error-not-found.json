@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "CAMPAIGN_NOT_FOUND",
+    "message": "No campaign with that policy ID."
+  }
+}

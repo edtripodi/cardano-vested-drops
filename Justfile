@@ -10,6 +10,16 @@
 default:
     @just --list
 
+# --- npm workspaces (off-chain, relayer, frontend) ---
+# One install and one lockfile at the root. The component Justfiles call this
+# before they run, so each still works on its own. Only installs when a
+# package.json is newer than the last install; `just clean` forces a fresh one.
+install:
+    @marker=node_modules/.package-lock.json; \
+    if [ ! -f $marker ] || [ package.json -nt $marker ] || [ package-lock.json -nt $marker ] || [ off-chain/package.json -nt $marker ] || [ relayer/package.json -nt $marker ] || [ frontend/package.json -nt $marker ]; then \
+      npm install --no-fund --no-audit --loglevel=error; \
+    fi
+
 # --- On-chain (Aiken) ---
 build-on-chain:
     @echo '{{BOLD + CYAN}}▶ on-chain · building · Aiken{{NORMAL}}'
@@ -33,6 +43,18 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Claim app ---
+# One command for the demo: the relayer (127.0.0.1:8787, needs relayer/.env) and the
+# frontend (http://localhost:5173, which proxies /v1 to it). Ctrl-C stops both.
+# Long-running, so it is not part of build/test/clean.
+frontend:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    setsid just -f relayer/Justfile dev &
+    relayer=$!
+    trap 'kill -- -"$relayer" 2>/dev/null || true' EXIT INT TERM
+    just -f frontend/Justfile dev
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
@@ -43,9 +65,18 @@ build: build-on-chain build-off-chain
 test: build-on-chain test-on-chain test-off-chain test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
+# The committed blueprint must be what the on-chain code compiles to. Kept out of
+# `test`: a different Aiken version would fail a check about our commit, not their code.
+check-blueprint: build-on-chain
+    @git ls-files --error-unmatch blueprint/plutus.json >/dev/null
+    @git diff --quiet -- blueprint/plutus.json || { echo "blueprint/plutus.json is stale: commit the rebuilt file"; exit 1; }
+    @echo '{{BOLD + GREEN}}✓ blueprint/plutus.json is what the on-chain code compiles to{{NORMAL}}'
+
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
-    rm -f blueprint/plutus.json
+    just -f relayer/Justfile clean
+    just -f frontend/Justfile clean
+    rm -rf node_modules
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

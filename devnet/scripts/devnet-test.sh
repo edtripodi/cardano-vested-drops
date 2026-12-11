@@ -198,3 +198,11 @@ for component in off-chain protocol; do
       just -f "../$component/Justfile" test
   fi
 done
+
+# The claim app in a real browser against this devnet. It skips itself when
+# there is no Chrome.
+if [ -f ../frontend/Justfile ]; then
+  echo "Running the frontend's browser E2E against the devnet ..."
+  INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
+    just -f ../frontend/Justfile e2e
+fi

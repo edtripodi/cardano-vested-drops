@@ -1,0 +1,29 @@
+# Relayer (Node + TypeScript) — read-only service for the claim frontend
+# Part of cardano-vested-drops
+#
+# It imports the off-chain library from its built `dist`, so every target that
+# needs it builds that first. The contract it serves is spec/api.md.
+
+_install:
+    @just -f ../Justfile install
+
+# The off-chain library the relayer imports (its dist/).
+_off-chain:
+    @just -f ../off-chain/Justfile build
+
+build: _off-chain _install
+    @npm run --silent build
+
+test: _off-chain _install
+    @npm run --silent test
+
+# Serve the API (needs relayer/.env; see .env.example).
+start: _off-chain _install
+    @npm run --silent start
+
+# Same, restarting when the code changes.
+dev: _off-chain _install
+    npm run dev
+
+clean:
+    @rm -rf dist

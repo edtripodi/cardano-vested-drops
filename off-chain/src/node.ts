@@ -4,6 +4,7 @@ import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
   customNetwork,
+  KoiosProvider,
   MeshWallet,
   NetworkInput,
   YaciProvider,
@@ -18,11 +19,40 @@ import {
 const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
 export type Network = keyof typeof NETWORK_IDS;
 
-// Demeter's Blockfrost-compatible API. The key is NOT part of the URL: it goes
-// in the `dmtr-api-key` request header (see protectDemeterKey), so the URL is
-// safe to log.
-const demeterUrl = (network: Network) =>
-  `https://cardano-${network}.blockfrost-m1.dmtr.host`;
+// The remote providers. Demeter and Blockfrost speak Blockfrost's API; Koios
+// has its own. The key is NOT part of the URL: it goes in the request header
+// the provider names (see protectProviderKey), so the URL is safe to log. This
+// table is the one place that knows them; the relayer reads it through
+// `remoteProvider`. Koios works without a token, within its public limits.
+const PROVIDERS = {
+  demeter: {
+    kind: "blockfrost",
+    url: (network: Network) => `https://cardano-${network}.blockfrost-m1.dmtr.host`,
+    keyHeader: "dmtr-api-key",
+    keyVar: "DEMETER_API_KEY",
+    keyRequired: true,
+  },
+  blockfrost: {
+    kind: "blockfrost",
+    url: (network: Network) => `https://cardano-${network}.blockfrost.io/api/v0`,
+    keyHeader: "project_id",
+    keyVar: "BLOCKFROST_PROJECT_ID",
+    keyRequired: true,
+  },
+  koios: {
+    kind: "koios",
+    url: (network: Network) => `https://${network === "mainnet" ? "api" : network}.koios.rest/api/v1`,
+    keyHeader: "Authorization",
+    keyVar: "KOIOS_TOKEN",
+    keyRequired: false,
+  },
+} as const;
+export type ProviderName = keyof typeof PROVIDERS;
+const DEFAULT_PROVIDER: ProviderName = "demeter";
+/** The header of a provider config that names none: the default provider's. */
+export const DEFAULT_KEY_HEADER: string = PROVIDERS[DEFAULT_PROVIDER].keyHeader;
+
+const KEY_PATTERN = /^[\x21-\x7e]+$/;
 
 // How this project reaches the chain. The choice is driven entirely by the
 // shared ../.env, which is the cardano-init interface contract's connection
@@ -31,15 +61,19 @@ const demeterUrl = (network: Network) =>
 //   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
 //     YaciProvider against its Blockfrost-compatible API; no API key is
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
-//     DEMETER_API_KEY.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+//   • INDEXER_URL absent → the remote provider PROVIDER names (demeter by
+//     default, blockfrost or koios), which needs the key variable of that
+//     provider (Koios's token is optional).
+export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
   // `apiKey` is non-enumerable (see withHiddenKey), so logging or serializing a
-  // config never prints it.
-  | { kind: "blockfrost"; url: string; apiKey?: string };
+  // config never prints it. `keyHeader` is the header it travels in; without it,
+  // Demeter's.
+  | { kind: "blockfrost"; url: string; keyHeader?: string; apiKey?: string }
+  // `apiKey` is the Koios token, sent as a bearer.
+  | { kind: "koios"; url: string; apiKey?: string };
 
 export type Env = {
   network: Network;
@@ -59,52 +93,47 @@ export type EnvResult =
  * already set in `process.env`.
  *
  * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
- * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
- * MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
- * default preview).
+ * Connecting to a remote provider (INDEXER_URL absent): requires the key of the
+ * provider PROVIDER names (demeter by default: DEMETER_API_KEY; blockfrost:
+ * BLOCKFROST_PROJECT_ID) and MNEMONIC. CARDANO_NETWORK is optional (preview |
+ * preprod | mainnet; default preview).
  */
 export function loadEnv(
   envFiles = ["../.env", ".env.local", ".env"],
 ): EnvResult {
-  for (const path of envFiles) {
-    if (existsSync(path)) loadDotenv({ path, override: false });
-  }
+  for (const path of envFiles.filter(existsSync)) loadDotenv({ path, override: false });
 
   const network = (process.env.CARDANO_NETWORK ?? "preview") as Network;
-  const mnemonicRaw = process.env.MNEMONIC ?? "";
-  const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
+  const mnemonic = (process.env.MNEMONIC ?? "").split(/\s+/).filter(Boolean);
 
-  const missing: string[] = [];
-  if (!(network in NETWORK_IDS))
-    missing.push("CARDANO_NETWORK (one of preview|preprod|mainnet)");
-
-  // The connection seam: a local devnet (INDEXER_URL) wins over Demeter.
-  let provider: ProviderConfig;
-  if (indexerUrl) {
-    const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
-    provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
-  } else {
-    const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
-    provider = withHiddenKey({
-      kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview"),
-    }, apiKey);
-  }
-
+  const known = network in NETWORK_IDS;
+  const missing = known ? [] : ["CARDANO_NETWORK (one of preview|preprod|mainnet)"];
+  const link = connection(known ? network : "preview");
+  if ("missing" in link) missing.push(link.missing);
   // A signing wallet is needed in both modes.
-  if (!mnemonicRaw.trim()) missing.push("MNEMONIC");
-  if (missing.length > 0) return { ok: false, missing };
+  if (mnemonic.length === 0) missing.push("MNEMONIC");
+  if (missing.length > 0 || "missing" in link) return { ok: false, missing };
 
   return {
     ok: true,
     env: {
       network,
       networkId: NETWORK_IDS[network],
-      provider,
-      mnemonic: mnemonicRaw.trim().split(/\s+/),
+      provider: link.provider,
+      mnemonic,
     },
   };
+}
+
+// The connection seam: a local devnet (INDEXER_URL) wins over a remote provider.
+function connection(network: Network): { provider: ProviderConfig } | { missing: string } {
+  const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
+  if (indexerUrl) {
+    const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
+    return { provider: { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined } };
+  }
+  const remote = remoteProvider(process.env, network);
+  return remote.ok ? { provider: remote.provider } : { missing: `${remote.variable} (${remote.why})` };
 }
 
 function withHiddenKey<T extends object>(config: T, apiKey: string): T {
@@ -112,31 +141,76 @@ function withHiddenKey<T extends object>(config: T, apiKey: string): T {
   return config;
 }
 
-const DEMETER_KEY_HEADER = "dmtr-api-key";
+type Vars = Record<string, string | undefined>;
+export type RemoteProvider = Extract<ProviderConfig, { kind: "blockfrost" | "koios" }>;
+type Problem = { ok: false; variable: string; why: string };
 
-// The slice of axios that Mesh's BlockfrostProvider exposes only as a private
-// field; Mesh offers no public way to send a header, so it is set here.
+/** The key of the chosen provider: blank only where the provider works without one. */
+function keyOf(vars: Vars, spec: (typeof PROVIDERS)[ProviderName]): { ok: true; apiKey: string } | Problem {
+  const apiKey = (vars[spec.keyVar] ?? "").trim();
+  if (!apiKey && spec.keyRequired) return { ok: false, variable: spec.keyVar, why: "required: the key of the chosen provider" };
+  if (apiKey && !KEY_PATTERN.test(apiKey)) return { ok: false, variable: spec.keyVar, why: "has characters a key cannot have" };
+  return { ok: true, apiKey };
+}
+
+/**
+ * The remote provider that `vars` choose: `PROVIDER` (demeter when blank) and the
+ * key variable of that provider. Only the chosen provider's key is asked for. A
+ * failure names the variable and says why, never its value.
+ */
+export function remoteProvider(vars: Vars, network: Network): { ok: true; provider: RemoteProvider } | Problem {
+  const name = (vars.PROVIDER ?? "").trim() || DEFAULT_PROVIDER;
+  if (!Object.hasOwn(PROVIDERS, name)) {
+    return { ok: false, variable: "PROVIDER", why: `expected one of ${Object.keys(PROVIDERS).join(", ")}` };
+  }
+  const spec = PROVIDERS[name as ProviderName];
+  const key = keyOf(vars, spec);
+  if (!key.ok) return key;
+  const url = spec.url(network);
+  const config: RemoteProvider =
+    spec.kind === "koios" ? { kind: "koios", url } : { kind: "blockfrost", url, keyHeader: spec.keyHeader };
+  return { ok: true, provider: withHiddenKey(config, key.apiKey) };
+}
+
+// The slice of axios that Mesh's providers expose only as a private field;
+// Mesh offers no public way to send a header, so it is set here.
 type HttpClient = {
-  defaults: { headers: { common: Record<string, string> } };
+  defaults: { headers: { common: Record<string, string> } & Record<string, unknown> };
   interceptors: { response: { use(ok: (r: unknown) => unknown, err: (e: unknown) => never): void } };
 };
 
-/**
- * Send the Demeter key as a header and keep it out of everything that could
- * be logged: axios errors carry the request config and the raw request, both
- * of which hold the header, so they are stripped before the error leaves.
- */
-function protectDemeterKey(provider: BlockfrostProvider, url: string, apiKey: string): void {
+function httpOf(provider: object): HttpClient {
+  const http = (provider as { _axiosInstance?: HttpClient })._axiosInstance;
+  if (!http) throw new Error("Unsupported @meshsdk/provider: cannot reach its HTTP client.");
+  return http;
+}
+
+function assertSendable(url: string, apiKey: string): void {
   if (!url.startsWith("https://")) throw new Error("Refusing to send an API key over a non-HTTPS URL.");
-  if (!/^[\x21-\x7e]+$/.test(apiKey)) throw new Error("DEMETER_API_KEY has invalid characters.");
-  const http = (provider as unknown as { _axiosInstance?: HttpClient })._axiosInstance;
-  if (!http) throw new Error("Unsupported @meshsdk/provider: cannot attach the API key header.");
-  http.defaults.headers.common[DEMETER_KEY_HEADER] = apiKey;
+  if (!KEY_PATTERN.test(apiKey)) throw new Error("The provider key has invalid characters.");
+}
+
+/**
+ * Send the provider key as a header and keep it out of everything that could
+ * be logged (see stripKeyFromErrors).
+ */
+function protectProviderKey(provider: BlockfrostProvider, url: string, keyHeader: string, apiKey: string): void {
+  assertSendable(url, apiKey);
+  const http = httpOf(provider);
+  http.defaults.headers.common[keyHeader] = apiKey;
+  stripKeyFromErrors(http, keyHeader);
+}
+
+/**
+ * axios errors carry the request config and the raw request, both of which
+ * hold the key header, so they are stripped before the error leaves.
+ */
+function stripKeyFromErrors(http: HttpClient, keyHeader: string): void {
   const strip = (cfg?: { headers?: Record<string, unknown> & { delete?: (k: string) => unknown } }) => {
     const headers = cfg?.headers;
     if (!headers) return;
-    headers.delete?.(DEMETER_KEY_HEADER);
-    delete headers[DEMETER_KEY_HEADER];
+    headers.delete?.(keyHeader);
+    delete headers[keyHeader];
   };
   http.interceptors.response.use(
     (response) => response,
@@ -155,6 +229,20 @@ function protectDemeterKey(provider: BlockfrostProvider, url: string, apiKey: st
   );
 }
 
+function koiosProvider({ url, apiKey }: Extract<ProviderConfig, { kind: "koios" }>): KoiosProvider {
+  if (!apiKey) {
+    // Given a URL and no token, Mesh still sends "Bearer undefined".
+    const provider = new KoiosProvider(url);
+    delete httpOf(provider).defaults.headers.Authorization;
+    return provider;
+  }
+  assertSendable(url, apiKey);
+  // The typings only offer the token with a network name; with a URL Mesh sets the bearer header itself.
+  const provider = new (KoiosProvider as unknown as new (url: string, token: string) => KoiosProvider)(url, apiKey);
+  stripKeyFromErrors(httpOf(provider), "Authorization");
+  return provider;
+}
+
 /** Construct the chain provider described by the resolved environment. */
 export function createProvider(config: ProviderConfig): ChainProvider {
   if (config.kind === "yaci") {
@@ -163,9 +251,12 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
   }
+  if (config.kind === "koios") return koiosProvider(config);
   // A URL (not a project id) selects Mesh's custom-endpoint mode.
   const provider = new BlockfrostProvider(config.url);
-  if (config.apiKey) protectDemeterKey(provider, config.url, config.apiKey);
+  if (config.apiKey) {
+    protectProviderKey(provider, config.url, config.keyHeader ?? DEFAULT_KEY_HEADER, config.apiKey);
+  }
   return provider;
 }
 

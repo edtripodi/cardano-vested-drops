@@ -1,0 +1,37 @@
+{
+  "campaigns": [
+    {
+      "policyId": "705bbde148b1b8373e0145cf8726040acaaf73ae2f17dd6ba7c55292",
+      "address": "addr_test1wpc9h00pfzcmsde7q9zulpexqs9v4tmn4ch30htt5lz49ys2r0342",
+      "status": "open",
+      "claimDeadlineMs": 1797785916599,
+      "leavesTotal": 3,
+      "leavesClaimed": 0,
+      "balance": {
+        "lovelace": "11000000",
+        "assets": [
+          {
+            "policy": "17f574c2fdf390f2bfd1b0cec0b5d42419684ed6ad81db864eae338f",
+            "name": "5644524f50",
+            "total": "4700"
+          }
+        ]
+      }
+    },
+    {
+      "policyId": "a51c4bff8c17796027e39bfb088fd7e5f825f13c69cd7c467d6f081e",
+      "address": "addr_test1vrzuky4mmlsq0pe5e6v980z7xly9arx2vxxqhfkz80du5eqlrk8qf",
+      "status": "swept",
+      "claimDeadlineMs": 1796000000000,
+      "leavesTotal": 40,
+      "leavesClaimed": 31,
+      "balance": {
+        "lovelace": "0",
+        "assets": []
+      }
+    }
+  ],
+  "limit": 20,
+  "offset": 0,
+  "totalCampaigns": 2
+}

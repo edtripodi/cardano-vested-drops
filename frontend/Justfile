@@ -1,0 +1,31 @@
+# Frontend (Vite + React + TypeScript) — the claim app
+# Part of cardano-vested-drops
+#
+# It talks to the relayer over HTTP (spec/api.md) and to the wallet over
+# CIP-30. It imports the off-chain library from its built dist/, never the
+# source of another component.
+
+_install:
+    @just -f ../Justfile install
+
+# The off-chain library the frontend imports (its dist/).
+_off-chain:
+    @just -f ../off-chain/Justfile build
+
+build: _off-chain _install
+    @npm run --silent build
+
+test: _off-chain _install
+    @npm run --silent test
+
+# Dev server on http://localhost:5173 (needs the relayer on 8787: `just -f ../relayer/Justfile dev`).
+dev: _off-chain _install
+    npm run dev
+
+# The claim in a real browser (Chrome) on a live devnet: INDEXER_URL must point at it.
+# `just -f ../devnet/Justfile test` starts one, runs this and tears it down.
+e2e: _off-chain _install
+    @npm run --silent e2e
+
+clean:
+    @rm -rf dist

@@ -155,4 +155,57 @@ import {
     const left = await provider.fetchAddressUTxOs(scripts.address);
     expect(left.filter((u) => u.output.amount.some((a) => a.unit === scripts.unit))).toHaveLength(0);
   }, 420_000);
+
+  // The preprod demo's claim fee (0.5 ada) is below the minimum of the fee output: a claim of one
+  // leaf has to top the output up, and the validator accepts it (it asks for "at least").
+  it("claims one leaf when the claim fee is below the minimum of an output", async () => {
+    const { provider, address, authorityHash, policyId, tokenName, settings, contract, nowSlot } = await setupDevnet({
+      claimFee: 500_000n,
+    });
+    const hashes = [0, 1].map(() => randomBytes(28).toString("hex"));
+    const leaves: Leaf[] = hashes.map((h) => ({
+      beneficiary: keyCredential(h),
+      bundle: [{ policy: policyId, name: tokenName, total: 100n }],
+    }));
+    const tree = await CampaignTree.build(leaves);
+    const datum: CampaignDatum = {
+      root: tree.root,
+      authority: keyCredential(authorityHash),
+      durationMs: 60_000,
+      graceMs: 60_000,
+      claimDeadlineMs: Date.now() + 600_000,
+      maxRangeWidthMs: 300_000,
+      reserve: 2_000_000n,
+      allocated: [{ policy: policyId, name: tokenName, total: 200n }],
+      leaves: 2,
+      maxClaimsPerTx: 3,
+    };
+    const created = await contract.create({
+      tokenName: "vested-drop-low-fee",
+      seed: await largestUtxo(provider, address),
+      datum,
+      settings,
+      window: { fromSlot: nowSlot() - 20, untilSlot: nowSlot() + 30 },
+    });
+    const createHash = await send(provider, created.tx as unknown as Built);
+    const scripts = contract.getScripts(created.ref);
+    const utxo = (
+      await poll(
+        () => provider.fetchAddressUTxOs(scripts.address),
+        (u) => u.some((x) => x.input.txHash === createHash),
+      )
+    ).find((x) => x.input.txHash === createHash)!;
+
+    const plan = await tree.planClaims([leaves[0]!.beneficiary]);
+    const claim = await contract.claim({
+      ref: created.ref,
+      utxo,
+      datum,
+      items: plan.items,
+      nextRoot: plan.nextRoot,
+      settings,
+      window: { fromSlot: nowSlot() - 20, untilSlot: nowSlot() + 30 },
+    });
+    expect(await send(provider, claim as unknown as Built)).toMatch(/^[0-9a-f]{64}$/);
+  }, 240_000);
 });

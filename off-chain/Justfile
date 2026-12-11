@@ -14,7 +14,7 @@
 #`--no-fund --no-audit --loglevel=error` trims npm's noise when it does run.
 # Delete node_modules (or `just clean`) to force a fresh install.
 _install:
-    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+    @just -f ../Justfile install
 
 # Build the importable library into dist/ (JS + type declarations).
 build: _install
@@ -28,10 +28,11 @@ dev: _install
     npm run start
 
 # Deploy the demo to preprod, one stage at a time (settings, token, campaign,
-# refscript, claim); add --dry to build without sending. Needs MNEMONIC and
-# DEMETER_API_KEY in .env. Records what it creates in deployment/preprod.json.
+# refscript, claim, relayer-file); add --dry to build without sending. Needs
+# MNEMONIC and the key of your provider (PROVIDER) in .env. Records what it
+# creates in deployment/preprod.json.
 deploy stage *flags: _install
     npx tsx scripts/deploy.ts {{stage}} {{flags}}
 
 clean:
-    @rm -rf node_modules dist
+    @rm -rf dist

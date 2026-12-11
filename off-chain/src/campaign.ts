@@ -43,6 +43,20 @@ import { type Blueprint, bundledBlueprint, findValidator, LANGUAGE_VERSION } fro
 /** Ada the campaign UTxO keeps on top of the per-claim reserves (mirrors the validator). */
 export const MIN_CAMPAIGN_LOVELACE = 5_000_000n;
 
+/**
+ * What the claim fee output must hold at least to be a valid output: its
+ * address and its inline `FeeTag` datum need about 1.04 ada at the current
+ * `coinsPerUtxoByte`. The validator asks for *at least* `claim_fee × items`
+ * (spec §5), so a fee below this, paid for one leaf, is topped up to it.
+ */
+export const MIN_FEE_OUTPUT_LOVELACE = 1_200_000n;
+
+/** Lovelace of the claim fee output of a claim of `items` leaves. */
+export function claimFeeLovelace(claimFee: bigint, items: number): bigint {
+  const due = claimFee * BigInt(items);
+  return due < MIN_FEE_OUTPUT_LOVELACE ? MIN_FEE_OUTPUT_LOVELACE : due;
+}
+
 /** The parameters of the validator that are not the seed or the token name. */
 export type CampaignDeps = {
   /** Script hash of ContractsLibrary's `linear_vesting`. */
@@ -268,7 +282,7 @@ export class CampaignContract {
         ),
         output({
           address: args.settings.feeAddress,
-          value: { lovelace: args.settings.claimFee * BigInt(items.length) },
+          value: { lovelace: claimFeeLovelace(args.settings.claimFee, items.length) },
           datum: { type: "inline", data: feeTagData(scripts.policyId) },
           label: "claimFee",
         }),
