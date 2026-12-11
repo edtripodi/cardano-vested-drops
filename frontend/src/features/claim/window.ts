@@ -2,8 +2,12 @@ import { ClaimError } from './errors'
 
 /** Slots the window opens before the chain tip: absorbs a tip a few seconds old. */
 const LEAD_SLOTS = 30
-/** Slots it stays open after the tip; its upper bound is when the vesting starts. */
-const AHEAD_SLOTS = 120
+/**
+ * Slots it stays open after the tip; its upper bound is when the vesting starts. A person signs in a wallet
+ * popup between building and submitting: a real claim with Lace expired after two minutes. The campaign's
+ * `max_range_width` is what bounds it (a campaign of ten minutes leaves about nine and a half to sign).
+ */
+const AHEAD_SLOTS = 570
 
 export type WindowInput = {
   /** The chain tip as the relayer reports it (not the browser clock, which may be off). */

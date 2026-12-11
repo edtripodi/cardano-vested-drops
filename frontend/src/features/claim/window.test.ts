@@ -6,8 +6,13 @@ import { claimWindow } from './window'
 const msOfSlot = (slot: number) => slot * 1000
 
 describe('claimWindow', () => {
-  it('opens a little before the chain tip and closes two minutes after it', () => {
-    expect(claimWindow({ tipSlot: 1000, maxRangeWidthMs: 600_000, claimDeadlineMs: 9_999_999_999, msOfSlot })).toEqual({ fromSlot: 970, untilSlot: 1120 })
+  it('opens a little before the chain tip and stays open as long as the campaign allows, so there is time to sign', () => {
+    expect(claimWindow({ tipSlot: 1000, maxRangeWidthMs: 600_000, claimDeadlineMs: 9_999_999_999, msOfSlot })).toEqual({ fromSlot: 970, untilSlot: 1570 })
+  })
+
+  it('leaves more than nine minutes to sign when the campaign allows ten', () => {
+    const w = claimWindow({ tipSlot: 1000, maxRangeWidthMs: 600_000, claimDeadlineMs: 9_999_999_999, msOfSlot })
+    expect(w.untilSlot - 1000).toBeGreaterThanOrEqual(9 * 60)
   })
 
   it('never exceeds the width the campaign allows', () => {
@@ -21,9 +26,9 @@ describe('claimWindow', () => {
   })
 
   it('refuses a window that would end at or after the claim deadline', () => {
-    expect(() => claimWindow({ tipSlot: 1000, maxRangeWidthMs: 600_000, claimDeadlineMs: 1_120_000, msOfSlot })).toThrowError(
+    expect(() => claimWindow({ tipSlot: 1000, maxRangeWidthMs: 600_000, claimDeadlineMs: 1_570_000, msOfSlot })).toThrowError(
       expect.objectContaining({ reason: 'too-late' }),
     )
-    expect(() => claimWindow({ tipSlot: 1000, maxRangeWidthMs: 600_000, claimDeadlineMs: 1_121_000, msOfSlot })).not.toThrow()
+    expect(() => claimWindow({ tipSlot: 1000, maxRangeWidthMs: 600_000, claimDeadlineMs: 1_571_000, msOfSlot })).not.toThrow()
   })
 })
