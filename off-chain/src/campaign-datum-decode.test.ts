@@ -110,8 +110,15 @@ describe("decodeVestingDatum", () => {
   const locker = script("cc");
   const encodeVesting = () => serializeData(vestingDatumData(leaf, locker, 1_000, 600_000, 300_000));
 
-  it("reads the beneficiary and the locker", () => {
-    expect(decodeVestingDatum(encodeVesting())).toEqual({ beneficiary: leaf.beneficiary, locker });
+  it("reads the beneficiary, the locker, the bundle and the three times", () => {
+    expect(decodeVestingDatum(encodeVesting())).toEqual({
+      beneficiary: leaf.beneficiary,
+      locker,
+      vesting: leaf.bundle,
+      startMs: 1_000,
+      endMs: 601_000,
+      recoveryMs: 901_000,
+    });
   });
 
   it("rejects a datum that does not have the shape of a vesting position", () => {

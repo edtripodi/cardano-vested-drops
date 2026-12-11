@@ -269,18 +269,26 @@ export function decodeCampaignDatum(cbor: string): CampaignDatum {
   };
 }
 
-/**
- * Who a vesting position belongs to and who locked it. The whole shape is
- * checked, but only these two fields are returned: they are what the relayer
- * needs to tell which leaf a claim consumed.
- */
-export function decodeVestingDatum(cbor: string): { beneficiary: Credential; locker: Credential } {
+export type VestingPosition = {
+  beneficiary: Credential;
+  locker: Credential;
+  vesting: Bundle;
+  startMs: number;
+  endMs: number;
+  recoveryMs: number;
+};
+
+/** A vesting position's datum: who it belongs to, who locked it, what it vests and when (POSIX ms). */
+export function decodeVestingDatum(cbor: string): VestingPosition {
   const f = constr(parseDatum(cbor), 0, 6, "vesting datum");
-  bundle(f[2], "vesting bundle");
-  safeInt(f[3], "start");
-  safeInt(f[4], "end");
-  safeInt(f[5], "recovery");
-  return { beneficiary: credential(f[0], "beneficiary"), locker: credential(f[1], "locker") };
+  return {
+    beneficiary: credential(f[0], "beneficiary"),
+    locker: credential(f[1], "locker"),
+    vesting: bundle(f[2], "vesting bundle"),
+    startMs: safeInt(f[3], "start"),
+    endMs: safeInt(f[4], "end"),
+    recoveryMs: safeInt(f[5], "recovery"),
+  };
 }
 
 /**

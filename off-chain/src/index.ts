@@ -10,3 +10,4 @@ export * from "./blueprint.js";
 export * from "./campaign.js";
 export * from "./campaign-data.js";
 export * from "./relayer-file.js";
+export * from "./vesting.js";
