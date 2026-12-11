@@ -52,3 +52,4 @@ relayer/uploads/
 
 # Reports of the code-metrics and mutation tools
 .metrics/
+coverage/
