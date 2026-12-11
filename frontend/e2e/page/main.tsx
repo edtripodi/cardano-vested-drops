@@ -1,0 +1,26 @@
+// The app as the E2E runs it: the same App, wallet adapter and claim engine as
+// src/main.tsx, but on a devnet whose slot clock the test hands over. The
+// production bundle knows nothing of this.
+import '../../src/polyfill'
+import type { NetworkInput } from '@meshsdk/core'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router'
+import { App } from '../../src/app/App'
+import { createMeshClaimEngine } from '../../src/features/claim/mesh-engine'
+import { meshAdapter } from '../../src/features/wallet/mesh-adapter'
+import { currentWallet } from '../../src/features/wallet/mesh-session'
+import { createApi } from '../../src/shared/api/client'
+import '../../src/styles.css'
+
+const network = (window as unknown as { __E2E_NETWORK__: NetworkInput }).__E2E_NETWORK__
+const api = createApi({ baseUrl: '/v1' })
+const claimEngine = createMeshClaimEngine({ api, chainUrl: '/chain', wallet: currentWallet, network })
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <App adapter={meshAdapter} api={api} claimEngine={claimEngine} />
+    </BrowserRouter>
+  </StrictMode>,
+)

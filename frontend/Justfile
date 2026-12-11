@@ -22,5 +22,10 @@ test: _off-chain _install
 dev: _off-chain _install
     npm run dev
 
+# The claim in a real browser (Chrome) on a live devnet: INDEXER_URL must point at it.
+# `just -f ../devnet/Justfile test` starts one, runs this and tears it down.
+e2e: _off-chain _install
+    @npm run --silent e2e
+
 clean:
     @rm -rf dist

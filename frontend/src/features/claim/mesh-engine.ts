@@ -1,4 +1,4 @@
-import type { BrowserWallet } from '@meshsdk/core'
+import type { BrowserWallet, NetworkInput } from '@meshsdk/core'
 import type { Api } from '../../shared/api/client'
 import { classify } from './classify'
 import { awaitOnChain } from './confirm'
@@ -15,6 +15,8 @@ export type MeshEngineOptions = {
   chainUrl: string
   /** The connected wallet, or null when there is none. */
   wallet: () => BrowserWallet | null
+  /** The chain's slot clock. The app is preprod; a test runs on a devnet with its own genesis. */
+  network?: NetworkInput
 }
 
 /**
@@ -22,7 +24,7 @@ export type MeshEngineOptions = {
  * wallet, and wait until the chain shows the transaction. Mesh and the contract bindings are
  * loaded here, on the first claim, not with the page.
  */
-export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet }: MeshEngineOptions): ClaimEngine {
+export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet, network = 'preprod' }: MeshEngineOptions): ClaimEngine {
   return {
     async run(request, onStage) {
       try {
@@ -37,7 +39,7 @@ export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet }: Mesh
         const provider = new mesh.BlockfrostProvider(new URL(chainUrl, window.location.origin).toString().replace(/\/+$/, ''))
         const contract = new offChain.CampaignContract({
           provider,
-          network: 'preprod',
+          network,
           networkId: 0,
           wallet,
           deps: {
@@ -53,7 +55,7 @@ export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet }: Mesh
           tipSlot: health.tipSlot,
           maxRangeWidthMs: verified.datum.maxRangeWidthMs,
           claimDeadlineMs: verified.datum.claimDeadlineMs,
-          msOfSlot: (slot) => mesh.timeAt('preprod', slot),
+          msOfSlot: (slot) => mesh.timeAt(network, slot),
         })
         const built = await contract.claim({ ...verified, window: slots })
 
