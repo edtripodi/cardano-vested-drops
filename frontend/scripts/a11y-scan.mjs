@@ -74,7 +74,8 @@ async function scan(browser, path, size, scheme) {
     await page.locator('main').first().waitFor({ timeout: 10_000 })
     await page.addScriptTag({ path: axeSource })
     const result = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations', 'incomplete'] }))
-    return { path, size: size.name, scheme, violations: summary(result.violations), incomplete: summary(result.incomplete) }
+    const seen = (await page.locator('main').first().innerText()).replace(/\s+/g, ' ').slice(0, 80)
+    return { path, size: size.name, scheme, seen, violations: summary(result.violations), incomplete: summary(result.incomplete) }
   } finally {
     await context.close()
   }
@@ -89,10 +90,10 @@ try {
   await browser.close()
 }
 
-if (args.json !== undefined) console.log(JSON.stringify(runs, null, 2))
+if ('json' in args) console.log(JSON.stringify(runs, null, 2))
 else
   for (const r of runs) {
-    console.log(`${r.path.replace(/[0-9a-f]{56}/, ':id').padEnd(22)} ${r.size.padEnd(9)} ${r.scheme.padEnd(5)} violations ${r.violations.length}  incomplete ${r.incomplete.length}`)
+    console.log(`${r.path.replace(/[0-9a-f]{56}/, ':id').padEnd(22)} ${r.size.padEnd(9)} ${r.scheme.padEnd(5)} violations ${r.violations.length}  incomplete ${r.incomplete.length}  | ${r.seen}`)
     for (const [label, items] of [['VIOLATION', r.violations], ['incomplete', r.incomplete]])
       for (const v of items) for (const n of v.nodes) console.log(`    ${label} ${v.rule} (${v.impact}) ${n.target}\n      ${n.why ?? ''}`)
   }
