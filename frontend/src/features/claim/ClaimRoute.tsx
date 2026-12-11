@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import type { Campaign } from '../../shared/api/schemas'
@@ -9,6 +9,25 @@ import { useClaimEngine } from './ClaimEngineProvider'
 import { useClaim } from './useClaim'
 
 type Claimable = Extract<AllocationView, { kind: 'claimable' }>
+
+const REFRESH_EVERY_MS = 2000
+const REFRESH_FOR_MS = 30_000
+
+/** The chain has the claim, but the relayer reads it from an indexer that may be a few seconds behind: ask again until it agrees. */
+async function refreshUntilClaimed(queryClient: QueryClient, policyId: string): Promise<void> {
+  const claimed = () =>
+    queryClient.getQueriesData<{ claimed: boolean }>({ queryKey: ['allocation', policyId] }).some(([, data]) => data?.claimed === true)
+  const until = Date.now() + REFRESH_FOR_MS
+  for (;;) {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['allocation', policyId] }),
+      queryClient.invalidateQueries({ queryKey: ['campaign', policyId] }),
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] }),
+    ])
+    if (claimed() || Date.now() >= until) return
+    await new Promise((resolve) => setTimeout(resolve, REFRESH_EVERY_MS))
+  }
+}
 
 // The wallet itself changed: whatever was claimable no longer is.
 const WALLET_LEVEL = new Set<AllocationView['kind']>(['no-wallet', 'connect', 'connecting', 'wrong-network'])
@@ -34,11 +53,7 @@ export function ClaimRoute({ campaign }: { campaign: Campaign }) {
   const sent = state.status === 'confirmed' || (state.status === 'failed' && state.txHash !== undefined)
 
   const close = () => {
-    if (sent) {
-      void queryClient.invalidateQueries({ queryKey: ['allocation', campaign.policyId] })
-      void queryClient.invalidateQueries({ queryKey: ['campaign', campaign.policyId] })
-      void queryClient.invalidateQueries({ queryKey: ['campaigns'] })
-    }
+    if (sent) void refreshUntilClaimed(queryClient, campaign.policyId)
     navigate(`/c/${campaign.policyId}`)
   }
 

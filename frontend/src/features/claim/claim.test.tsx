@@ -153,6 +153,22 @@ describe('claim dialog: running a claim', () => {
     expect(await within(aside).findByText(/already claimed/i)).toBeInTheDocument()
   })
 
+  it('Done keeps asking while the relayer has not caught up with a confirmed claim', async () => {
+    const api = fakeApi()
+    const s = setup({ api })
+    const d = await start(s)
+    await s.control.stage('confirming')
+    await s.control.succeed(HASH)
+    // The chain has the claim; the relayer still says "not claimed" for a few answers.
+    ;(api.allocation as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(fixtures.allocation)
+      .mockResolvedValueOnce(fixtures.allocation)
+      .mockResolvedValue(fixtures.claimed)
+    await s.user.click(await d.findByRole('button', { name: /^done$/i }))
+    const aside = await screen.findByRole('complementary', { name: /your allocation/i })
+    expect(await within(aside).findByText(/already claimed/i, undefined, { timeout: 8000 })).toBeInTheDocument()
+  }, 15000)
+
   it.each([
     ['rejected-by-user', /signature rejected/i],
     ['insufficient-funds', /not enough ada/i],

@@ -42,18 +42,16 @@ export function WalletProvider({ adapter, children }: { adapter: WalletAdapter; 
     [adapter],
   )
 
-  // After a reload, bring back the wallet the user connected, but only if it already authorized this
-  // site: the extension then answers without asking anything.
+  // After a reload, enable again the wallet the user connected. A wallet that already authorized this
+  // site answers without asking (Lace's `isEnabled` is false after a reload, so it is no use as a check);
+  // one that refuses is forgotten.
   useEffect(() => {
     if (resumed.current || wallet.status !== 'disconnected') return
     const name = rememberedWallet()
     if (name === null || !wallet.available.includes(name)) return
     resumed.current = true
-    adapter.isAuthorized?.(name).then(
-      (authorized) => (authorized ? connect(name) : forgetWallet()),
-      forgetWallet,
-    )
-  }, [adapter, wallet, connect])
+    connect(name)
+  }, [wallet, connect])
 
   const disconnect = useCallback(() => {
     attempt.current++
