@@ -78,6 +78,16 @@ just clean    # remove build artifacts
 
 To use preprod instead of a devnet, see [Reproduce it on preprod](#reproduce-it-on-preprod).
 
+### Accessibility checks
+
+The frontend is checked for accessibility with [axe-core](https://github.com/dequelabs/axe-core) at three levels:
+
+- `npm test` (in `frontend/`) renders nine screens and dialogs with a fake relayer and runs axe on each; it also checks that axe really reports a missing button name and a missing image text. jsdom has no stylesheet, so colour contrast is not checked there.
+- `npm run a11y` (in `frontend/`) opens the running app in Chrome, with the relayer on `--relayer` and a stand-in wallet, and scans the seven routes at 420 and 1280 px wide, in light and dark. It exits with 1 on any violation; "incomplete" results are printed and do not fail it. `--only=/wallets` limits it to one route and `--json` prints the raw result. Its logic lives in `scripts/a11y-scan-lib.mjs`, tested by `scripts/a11y-scan.test.mjs`.
+- The browser E2E of `just test` runs axe on the claim, withdraw and test-campaign dialogs after opening them, contrast included, and checks that a campaign link keeps the campaign ID in its name on narrow screens. `E2E_BROWSER` selects the browser binary.
+
+Not covered: no real screen reader was used, and the contrast of the dark theme inside the dialogs is not measured by the E2E (it runs in the light scheme).
+
 ## Reproduce it on preprod
 
 ### Try the app
@@ -166,6 +176,8 @@ Done: the claim frontend (`frontend/`, run with `just frontend`): wallet connect
 Done: a test-campaign flow for any preprod wallet, a modal (a drawer on narrow screens) opened from the campaign list at `/sponsor/new`: it mints a test token with the wallet's own key, creates a campaign with the wallet as sponsor and only recipient, and registers the leaves with the relayer, so anyone can try create-then-claim. The browser E2E covers it on devnet.
 
 Done: the **My positions** page (list, unlocked amount, withdraw, tested end to end on devnet) and the **Wallets** page (connect, disconnect, install links; also tested in a browser on devnet and with a real Lace). See [My positions and Wallets](#my-positions-and-wallets). A withdrawal signed with a real wallet on preprod has not been run.
+
+Done: an accessibility pass over every screen (axe in unit tests, a scan script and the browser E2E; see [Accessibility checks](#accessibility-checks)): link underlines in notices, unique names for the withdraw buttons, the account menu's `aria-controls`, and the campaign ID kept in a card link's name on narrow screens.
 
 Done: the campaign list is paged and searched on the server (four per page, a search box by name or campaign ID), the campaign card is a full-width row on wide screens, and the pages use 90 % of the viewport width. The campaign page folds its details on narrow screens so that a key screen fits without vertical scrolling.
 
