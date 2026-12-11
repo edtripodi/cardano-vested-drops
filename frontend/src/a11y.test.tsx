@@ -3,11 +3,14 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './app/App'
 import type { WalletAdapter } from './features/wallet/adapter'
 import { BENEFICIARY_ADDRESS, POLICY, fakeApi } from './test/fake-api'
 import { idleEngine, idleSponsor } from './test/fake-engine'
+
+// The page loads the list on demand: the first load, under a busy suite, would otherwise count against the first findBy.
+beforeAll(() => import('./features/positions/PositionsList'))
 
 // What jsdom can judge: the structure of the page (names, roles, ARIA references, headings, landmarks).
 // Contrast and anything that needs layout are not judged here: scripts/a11y-scan.mjs runs those in a real browser.

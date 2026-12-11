@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../app/App'
 import type { Api } from '../../shared/api/client'
 import type { Position } from '../../shared/api/schemas'
@@ -10,6 +10,9 @@ import { BENEFICIARY, BENEFICIARY_ADDRESS, apiError, fakeApi, fixtures } from '.
 import { controlledEngine, idleEngine, idleSponsor } from '../../test/fake-engine'
 import { ClaimError } from '../claim/errors'
 import type { WalletAdapter } from '../wallet/adapter'
+
+// The page loads the list on demand: the first load, under a busy suite, would otherwise count against the first findBy.
+beforeAll(() => import('./PositionsList'))
 
 // 2026-12-11 20:41 UTC: the second fixture position (14:40 to 14:40 next day) has a quarter unlocked at 20:40, the first is long past its recovery date.
 const NOW = Date.UTC(2026, 11, 11, 20, 41, 0)
