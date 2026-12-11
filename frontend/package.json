@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"scripts/**/*.test.mjs\" && vitest run --passWithNoTests",
-    "e2e": "vitest run -c vitest.e2e.config.ts"
+    "e2e": "vitest run -c vitest.e2e.config.ts",
+    "a11y": "node scripts/a11y-scan.mjs"
   },
   "dependencies": {
     "@meshsdk/core": "2.0.1",
