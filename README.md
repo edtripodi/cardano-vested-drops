@@ -216,6 +216,7 @@ Known limits: preprod only; the state is rebuilt from the chain at each start; t
 | [`aiken-lang/merkle-patricia-forestry`](https://github.com/aiken-lang/merkle-patricia-forestry) v2.1.0 and `@aiken-lang/merkle-patricia-forestry` 1.3.1 | On-chain and off-chain proofs | MPL-2.0 |
 | [`@meshsdk/core`](https://meshjs.dev) 2.0.1, `blake2b` 2.1.4 | Transaction building, hashing | see packages |
 | [Yaci DevKit](https://devkit.yaci.xyz) | Local devnet | see project |
+| [axe-core](https://github.com/dequelabs/axe-core) 4.14.1 | Accessibility checks of the frontend, development only | MPL-2.0 |
 | [Hono](https://hono.dev) 5.0.1, `@hono/node-server` 2.1.11 | Relayer HTTP server | MIT |
 | [Demeter](https://demeter.run), [Blockfrost](https://blockfrost.io), [Koios](https://koios.rest) | Preprod chain providers, chosen with `PROVIDER` | services |
 
