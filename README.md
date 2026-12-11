@@ -112,13 +112,32 @@ Done: spec, validator and tests, MeshJS bindings, end-to-end tests on devnet, pr
 
 Done: the claim frontend (`frontend/`, run with `just frontend`): wallet connection, campaign screens and the claim itself, which verifies the relayer's plan before signing. A claim was signed with a real wallet on preprod, and the browser E2E covers it on devnet.
 
+Done: a test-campaign flow for any preprod wallet, a modal (a drawer on narrow screens) opened from the campaign list at `/sponsor/new`: it mints a test token with the wallet's own key, creates a campaign with the wallet as sponsor and only recipient, and registers the leaves with the relayer, so anyone can try create-then-claim. The browser E2E covers it on devnet.
+
+Done: the campaign list is paged and searched on the server (four per page, a search box by name or campaign ID), the campaign card is a full-width row on wide screens, and the pages use 90 % of the viewport width. The campaign page folds its details on narrow screens so that a key screen fits without vertical scrolling.
+
+## Tried on preprod
+
+On 2026-12-10 the test-campaign flow was run once on preprod with a Lace wallet, before the modal replaced the page. Three transactions, all valid, checked against the chain:
+
+| Step | Transaction | Network fee | Cost to the wallet |
+|---|---|---|---|
+| Mint 500 test tokens | `279edf4f46aa4ad7f355912b42d420915eac589cceb8fca12d95bc2ca78a7742` | 0.170517 ADA | 0.17 ADA |
+| Create the campaign | `7513c8ca25acb87e4067e57e60a9dfae002f26ee1685c755f26dd23fbbbdbab8` | 0.577674 ADA | 9.58 ADA |
+| Claim | `c9d498ea4b45bac32f210d0703ab1009125bf40891f409634b96270a3f3410b3` | 0.598649 ADA | 1.80 ADA |
+
+- The whole flow cost 11.547 ADA (a devnet run measured 11.545), of which 7 ADA stay locked (5 in the campaign, 2 in the vesting position) and 4.55 ADA are fees that do not come back. The form tells the user to have about 14 ADA. The wallet went from 4989.378564 to 4977.831724 test ADA.
+- The claim created a vesting position of 500 test tokens whose datum names the claiming wallet as beneficiary, and the relayer then served the campaign as `open` with 1 of 1 allocations claimed. A campaign made this way is reachable by its ID and is not in the list.
+
 Not done yet: profitability pitch PDF.
 
 ## Relayer
 
-A read-only service specified in [`spec/api.md`](spec/api.md). It never signs and holds no wallet: it keeps each campaign's allocation tree in sync with the chain, answers the claim plan for a beneficiary, and forwards a fixed allowlist of read requests to the chain provider so that the provider's key never reaches a browser. If it is down, anyone can still claim by hand with a current proof.
+A service specified in [`spec/api.md`](spec/api.md). It never signs and holds no wallet; its one write is registering the leaves of a campaign a sponsor just created, which it keeps only after checking them against the chain. It keeps each campaign's allocation tree in sync with the chain, answers the claim plan for a beneficiary, and forwards a fixed allowlist of read requests to the chain provider so that the provider's key never reaches a browser. If it is down, anyone can still claim by hand with a current proof.
 
 - State is derived from the chain, not stored. A campaign whose chain state cannot be reconciled with its tree is reported `out-of-sync` and no plan is served for it. The validator does not limit the outputs of a transaction, so only vesting outputs that follow the campaign continuation and reproduce its root are counted; extra outputs cannot freeze a campaign.
+- `POST /v1/campaigns` takes a campaign file (at most 64 KiB and 20 leaves) and keeps it only if the campaign is on the chain, built on this deployment's Settings and vesting script, and holds the root of exactly those leaves. Registered campaigns are served by policy ID, are not listed, are capped in number, and live in `relayer/uploads/` (git-ignored). `GET /v1/deployment` gives a client what it needs to build one.
+- `GET /v1/campaigns` is paged and searchable on the server: `limit` (1 to 50, default 20), `offset` and `q` (policy ID or asset name, up to 64 printable characters). It answers `totalCampaigns` too, and reads from the chain only the campaigns of the page.
 - `GET /v1/health`, `/v1/campaigns`, `/v1/campaigns/{policyId}`, `.../allocations`, `.../claim-plan`, and `GET /v1/chain/*` (ten allowlisted provider routes, each segment validated, the query rebuilt, nothing of the client's headers forwarded, redirects not followed, answers limited to 200 or 404 JSON of at most 5 MB).
 - Per-client rate limit; the client is the socket address, and `X-Forwarded-For` is read only with `TRUSTED_PROXY=1`. Cross-origin reads for one configured origin. The request log holds method, path and status only.
 - Configuration is validated at start and never printed. Copy `relayer/.env.example` to `relayer/.env` (git-ignored), set `DEMETER_API_KEY`, put one `<policy id>.json` per campaign in `relayer/campaigns/`, then:
