@@ -378,6 +378,10 @@ export class CampaignTree {
     for (const credential of credentials) await this.setClaimed(credential, true);
   }
 
+  async unmarkClaimed(credential: Credential): Promise<void> {
+    await this.setClaimed(credential, false);
+  }
+
   private keyBuffer(credential: Credential): Buffer {
     return Buffer.from(hexToBytes(leafKey(credential)));
   }
@@ -395,4 +399,23 @@ export class CampaignTree {
     if (claimed) this.claimed.add(key);
     else this.claimed.delete(key);
   }
+}
+
+const MAX_LEAVES_TO_SEARCH = 16;
+
+/**
+ * Which leaves a campaign root has claimed. The root depends only on the set
+ * of claimed leaves, not on their order, so every subset is tried; meant for a
+ * small campaign whose claims were not all recorded (the demo's).
+ */
+export async function claimedAtRoot(leaves: Leaf[], root: string): Promise<Credential[]> {
+  if (leaves.length > MAX_LEAVES_TO_SEARCH) throw new Error("Too many leaves to search for the claimed ones");
+  const tree = await CampaignTree.build(leaves);
+  for (let mask = 0; mask < 1 << leaves.length; mask++) {
+    const claimed = leaves.filter((_, i) => mask & (1 << i)).map((l) => l.beneficiary);
+    await tree.markClaimed(claimed);
+    if (tree.root === root) return claimed;
+    for (const credential of claimed) await tree.unmarkClaimed(credential);
+  }
+  throw new Error("The root on the chain is reached by no set of claims of these leaves");
 }
