@@ -120,6 +120,28 @@ describe('App: wallets page', () => {
     expect(main.getByRole('link', { name: /get lace/i })).toHaveAttribute('href', 'https://www.lace.io/')
   })
 
+  describe('the new-wallet card folds so the page fits a phone', () => {
+    const narrow = () => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('is folded on a narrow screen while wallets are listed', () => {
+      narrow()
+      setup('/wallets')
+      expect(within(screen.getByRole('main')).getByRole('group', { name: /connect a new wallet/i })).not.toHaveAttribute('open')
+    })
+
+    it('stays open on a narrow screen when no wallet was found', () => {
+      narrow()
+      setup('/wallets', [])
+      expect(within(screen.getByRole('main')).getByRole('group', { name: /connect a new wallet/i })).toHaveAttribute('open')
+    })
+
+    it('is open on a wide screen', () => {
+      setup('/wallets')
+      expect(within(screen.getByRole('main')).getByRole('group', { name: /connect a new wallet/i })).toHaveAttribute('open')
+    })
+  })
+
   it('a connected wallet shows its address and a Disconnect that asks first; the others wait', async () => {
     const { user, adapter, pending } = setup('/wallets')
     const main = within(screen.getByRole('main'))

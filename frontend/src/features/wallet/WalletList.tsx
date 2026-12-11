@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { walletLabel } from '../../shared/format'
 import { CopyValue } from '../../shared/ui/CopyValue'
 import { Icon } from '../../shared/ui/Icon'
@@ -38,23 +39,33 @@ const INSTALL = [
   { key: 'eternl', name: 'Eternl', href: 'https://eternl.io/' },
 ]
 
+/** Open on a wide screen, or when no wallet was found; folded on a narrow one so the page fits without scrolling. */
+function startsOpen(): boolean {
+  return typeof matchMedia !== 'function' || matchMedia('(min-width: 48em)').matches
+}
+
 /** Wallets come from browser extensions, so a new one is installed outside the app and picked up on reload. */
 function NewWallet({ available }: { available: string[] }) {
+  const [wide] = useState(startsOpen)
   return (
-    <section className="card stack-sm" aria-labelledby="new-wallet">
-      <h2 id="new-wallet">Connect a new wallet</h2>
-      <p className="muted">Install a CIP-30 wallet extension, create a preprod (testnet) account, then reload this page. The wallet appears in the list above, ready to connect.</p>
-      <div className="wallet-actions">
-        {INSTALL.filter((w) => !available.includes(w.key)).map((w) => (
-          <a key={w.name} className="btn secondary" href={w.href} target="_blank" rel="noreferrer noopener">
-            Get {w.name}
-          </a>
-        ))}
-        <button type="button" className="btn" onClick={() => window.location.reload()}>
-          Reload to detect
-        </button>
+    <details className="card fold" open={wide || available.length === 0} aria-labelledby="new-wallet">
+      <summary>
+        <h2 id="new-wallet">Connect a new wallet</h2>
+      </summary>
+      <div className="stack-sm">
+        <p className="muted">Install a CIP-30 wallet extension, create a preprod (testnet) account, then reload this page. The wallet appears in the list above, ready to connect.</p>
+        <div className="wallet-actions">
+          {INSTALL.filter((w) => !available.includes(w.key)).map((w) => (
+            <a key={w.name} className="btn secondary" href={w.href} target="_blank" rel="noreferrer noopener">
+              Get {w.name}
+            </a>
+          ))}
+          <button type="button" className="btn" onClick={() => window.location.reload()}>
+            Reload to detect
+          </button>
+        </div>
       </div>
-    </section>
+    </details>
   )
 }
 
