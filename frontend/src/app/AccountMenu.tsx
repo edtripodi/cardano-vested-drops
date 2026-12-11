@@ -167,7 +167,7 @@ export function AccountMenu({ wallet, theme, campaignsCurrent, positionsCurrent,
         className="avatar"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls="account-menu"
+        aria-controls={open ? 'account-menu' : undefined}
         aria-label={`Account menu, ${statusText(wallet)}`}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => {

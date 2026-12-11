@@ -53,9 +53,19 @@ describe('AccountMenu: the avatar', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('shows the wallet initial when connected', () => {
+  it('shows the wallet initial when connected, and the name of the button contains the wallet it stands for', () => {
     const { button } = setup(states.connected!)
     expect(button).toHaveTextContent('L')
+    expect(button).toHaveAccessibleName(/\bLace\b/)
+  })
+
+  it('points at the menu with aria-controls only while the menu is on the page', async () => {
+    const { button, user } = setup(states.connected!)
+    expect(button).not.toHaveAttribute('aria-controls')
+    await user.click(button)
+    const id = button.getAttribute('aria-controls')
+    expect(id).toBeTruthy()
+    expect(document.getElementById(id!)).toContainElement(screen.getByRole('menu'))
   })
 })
 
