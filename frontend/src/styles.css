@@ -328,6 +328,7 @@ footer { border-top: var(--hairline) solid var(--border); background: var(--surf
 .notice.bad { background: var(--bad-bg); color: var(--bad-fg); }
 .notice-title { font-weight: 600; }
 .notice-actions { margin-top: var(--s-16); }
+.notice a { text-decoration: underline; }
 .notice .btn.secondary { color: inherit; border-color: currentColor; }
 
 .btn.block { width: 100%; text-decoration: none; }
