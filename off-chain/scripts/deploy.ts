@@ -13,8 +13,8 @@
 // a key nobody holds. Without `--leaf` the demo's three leaves are used.
 
 // `--dry` builds and evaluates the transaction and prints its size and fee,
-// but sends nothing. MNEMONIC and DEMETER_API_KEY come from off-chain/.env;
-// nothing here prints them.
+// but sends nothing. MNEMONIC and the provider key (see PROVIDER) come from
+// off-chain/.env; nothing here prints them.
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -142,8 +142,12 @@ async function main() {
     }
     throw new Error(`${label}: not confirmed after 7.5 minutes (${built.txHash})`);
   }
-  const largestUtxo = async (): Promise<UTxO> =>
-    (await provider.fetchAddressUTxOs(address)).sort((a, b) => Number(lovelace(b) - lovelace(a)))[0]!;
+  const largestUtxo = async (): Promise<UTxO> => {
+    const [largest] = (await provider.fetchAddressUTxOs(address)).sort((a, b) => Number(lovelace(b) - lovelace(a)));
+    // Koios answers an empty list when it cannot read the address, so a bad key shows up here too.
+    if (!largest) throw new Error(`The wallet ${address} has no funds on ${env.network}: fund it from the faucet, and check the provider key`);
+    return largest;
+  };
   const nowSlot = () => slotAt(network, Date.now());
 
   const setup = { authority, applyDelayMs: SETTINGS_APPLY_DELAY_MS, networkId: env.networkId };

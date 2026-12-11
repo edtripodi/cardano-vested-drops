@@ -65,11 +65,17 @@ build: build-on-chain build-off-chain
 test: build-on-chain test-on-chain test-off-chain test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
+# The committed blueprint must be what the on-chain code compiles to. Kept out of
+# `test`: a different Aiken version would fail a check about our commit, not their code.
+check-blueprint: build-on-chain
+    @git ls-files --error-unmatch blueprint/plutus.json >/dev/null
+    @git diff --quiet -- blueprint/plutus.json || { echo "blueprint/plutus.json is stale: commit the rebuilt file"; exit 1; }
+    @echo '{{BOLD + GREEN}}✓ blueprint/plutus.json is what the on-chain code compiles to{{NORMAL}}'
+
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
-    rm -f blueprint/plutus.json
     just -f relayer/Justfile clean
     just -f frontend/Justfile clean
     rm -rf node_modules

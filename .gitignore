@@ -2,8 +2,10 @@
 /target/
 build/
 dist/
-# The Plutus blueprint is rebuilt by `just build`
+# The Plutus blueprint is rebuilt by `just build`; the one in blueprint/ is
+# committed, so that a fresh clone runs the claim app without Aiken.
 plutus.json
+!blueprint/plutus.json
 
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts

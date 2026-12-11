@@ -76,11 +76,51 @@ just clean    # remove build artifacts
 
 `just test` starts its own throwaway devnet, so `INDEXER_URL` in the root `.env` must be empty. On that devnet it also runs the claim app in a real browser (Chrome): the page, the relayer and the chain are real, and the wallet is a CIP-30 stand-in that signs with a `MeshWallet`. It skips itself when there is no Chrome. Optionally, `just -f devnet/Justfile dev` runs a persistent devnet and writes its connection details into `.env`.
 
-Against preprod, the off-chain code reads `DEMETER_API_KEY` ([Demeter](https://demeter.run)) from `off-chain/.env`, which is git-ignored. Preprod deployment is staged and records its state:
+To use preprod instead of a devnet, see [Reproduce it on preprod](#reproduce-it-on-preprod).
+
+## Reproduce it on preprod
+
+### Try the app
+
+Nothing has to be deployed to try it, and Aiken is not needed: the compiled blueprint is committed. You need [`just`](https://just.systems) and Node 22+. The demo campaign above ships in [`relayer/campaigns/`](relayer/campaigns/), and the test-campaign form works with any preprod wallet on the Settings and vesting script that are already deployed.
+
+1. Copy `relayer/.env.example` to `relayer/.env` and put one provider key in it (next section).
+2. Run `just frontend`. It starts the relayer on `127.0.0.1:8787` and the app on <http://localhost:5173>.
+3. Connect a preprod wallet. Creating and claiming a test campaign takes about 14 test ada from the [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet/); 7 of them stay locked and 4.55 are fees (see [Tried on preprod](#tried-on-preprod)).
+
+### Chain provider
+
+`PROVIDER` picks the provider, `demeter` by default. Only the key of the chosen one is read; a wrong or missing one stops the start with the name of the variable.
+
+| `PROVIDER` | Key variable | Get it at | Works with `just frontend` |
+|---|---|---|---|
+| `demeter` | `DEMETER_API_KEY` | [demeter.run](https://demeter.run) (a preprod key) | yes |
+| `blockfrost` | `BLOCKFROST_PROJECT_ID` | [blockfrost.io](https://blockfrost.io) (a preprod project) | yes |
+| `koios` | `KOIOS_TOKEN`, optional | [koios.rest](https://koios.rest) | no |
+
+The browser reads the chain through the relayer, so the provider's key never reaches it, and the relayer forwards only the routes of Blockfrost's API. With `koios` the relayer and the deployment script read the chain, but the app cannot: use `demeter` or `blockfrost` for `just frontend`.
+
+What was run: the demo and the runs below used Demeter. Koios was run read-only against preprod, without a token: the relayer's sync of the demo campaign gives the same state as with Demeter, and a dry run of the deployment script builds the same transaction. Blockfrost was run only against a local stand-in server, not against its real API.
+
+### Repeat the deployment
+
+Optional: it creates your own Settings, token and campaign instead of using ours.
+
+1. Copy `off-chain/.env.example` to `off-chain/.env`. Put the key of your provider and the `MNEMONIC` of a **throwaway** preprod wallet funded from the faucet; never a wallet with real funds. Leave `INDEXER_URL` empty in the root `.env`.
+2. [`off-chain/deployment/preprod.json`](off-chain/deployment/preprod.json) records our deployment, and each stage skips itself when its result is recorded there. Delete it first (`git restore` brings it back), or the stages build on our Settings and our `VDROP` token.
+3. Run the stages in order. `--dry` builds and prints the size and fee without sending anything.
 
 ```bash
-just -f off-chain/Justfile deploy settings|token|campaign|refscript|claim [--dry]
+rm off-chain/deployment/preprod.json
+just -f off-chain/Justfile deploy settings
+just -f off-chain/Justfile deploy token
+just -f off-chain/Justfile deploy campaign        # three leaves: your wallet and two random keys
+just -f off-chain/Justfile deploy refscript
+just -f off-chain/Justfile deploy relayer-file    # writes relayer/campaigns/<policy id>.json
+just -f off-chain/Justfile deploy claim           # claims all the leaves in one batched transaction
 ```
+
+For other leaves, run `deploy campaign --fresh --leaf=<key hash|self|random>:<amount> --leaf=...` (at least two) in place of the `campaign` line. Then `just frontend` serves your campaign next to ours.
 
 ## Layout
 
@@ -89,7 +129,7 @@ on-chain/    Aiken: `campaign` multivalidator (mint Create/Close, spend Claim/Sw
 off-chain/   MeshJS: campaign bindings, MPF tree helpers, deployment script, tests
 relayer/     Hono service: campaign state from the chain, claim plans, read-only chain proxy
 devnet/      Yaci DevKit
-blueprint/   CIP-57 blueprint (build artifact, produced by `just build`)
+blueprint/   CIP-57 blueprint (committed; `just build` rewrites it, `just check-blueprint` checks it)
 spec/        Protocol specification
 ```
 
@@ -130,6 +170,8 @@ On 2026-12-10 the test-campaign flow was run on preprod with a Lace wallet: firs
 - The claim created a vesting position of 500 test tokens whose datum names the claiming wallet as beneficiary, and the relayer then served the campaign as `open` with 1 of 1 allocations claimed. A campaign made this way is reachable by its ID and is not in the list.
 - The second run, from the modal, made a campaign of 250 test tokens (`b4efee75a9ba8c80f2f8709d631946f1ff8297b8a1c03d73a124b3e0`) and claimed it in `02c486eed25b759dd79ac484dc70628ce16085d32d53cd5f714cd979880d0131` (valid, 0.598473 ADA network fee, 8991 bytes), which left a vesting position of 250 test tokens. The wallet went from 4977.831724 to 4966.285280 test ADA, 11.546 ADA for the three transactions, the same as the first run.
 
+Done: the chain provider is a choice (`PROVIDER`: Demeter, Blockfrost or Koios), and the demo campaign ships with the repository so a fresh clone lists it. See [Reproduce it on preprod](#reproduce-it-on-preprod).
+
 Not done yet: profitability pitch PDF.
 
 ## Relayer
@@ -141,14 +183,14 @@ A service specified in [`spec/api.md`](spec/api.md). It never signs and holds no
 - `GET /v1/campaigns` is paged and searchable on the server: `limit` (1 to 50, default 20), `offset` and `q` (policy ID or asset name, up to 64 printable characters). It answers `totalCampaigns` too, and reads from the chain only the campaigns of the page.
 - `GET /v1/health`, `/v1/campaigns`, `/v1/campaigns/{policyId}`, `.../allocations`, `.../claim-plan`, and `GET /v1/chain/*` (ten allowlisted provider routes, each segment validated, the query rebuilt, nothing of the client's headers forwarded, redirects not followed, answers limited to 200 or 404 JSON of at most 5 MB).
 - Per-client rate limit; the client is the socket address, and `X-Forwarded-For` is read only with `TRUSTED_PROXY=1`. Cross-origin reads for one configured origin. The request log holds method, path and status only.
-- Configuration is validated at start and never printed. Copy `relayer/.env.example` to `relayer/.env` (git-ignored), set `DEMETER_API_KEY`, put one `<policy id>.json` per campaign in `relayer/campaigns/`, then:
+- Configuration is validated at start and never printed. Copy `relayer/.env.example` to `relayer/.env` (git-ignored) and set the key of your provider (see [Chain provider](#chain-provider)). `relayer/campaigns/` already holds the demo campaign and takes one `<policy id>.json` per campaign. Then:
 
 ```
 just -f relayer/Justfile start    # serves on 127.0.0.1:8787
-just -f relayer/Justfile test     # 256 tests; the preprod smoke runs when DEMETER_API_KEY is set
+just -f relayer/Justfile test     # the preprod smoke runs only when DEMETER_API_KEY is set
 ```
 
-Known limits: preprod only; the state is rebuilt from the chain at each start; the chain proxy shares the rate limit of the other routes.
+Known limits: preprod only; the state is rebuilt from the chain at each start; the chain proxy shares the rate limit of the other routes, and it exists only for providers that speak Blockfrost's API (Demeter and Blockfrost), so with Koios `/v1/chain` is off.
 
 ## Third-party components
 
@@ -162,7 +204,7 @@ Known limits: preprod only; the state is rebuilt from the chain at each start; t
 | [`@meshsdk/core`](https://meshjs.dev) 2.0.1, `blake2b` 2.1.4 | Transaction building, hashing | see packages |
 | [Yaci DevKit](https://devkit.yaci.xyz) | Local devnet | see project |
 | [Hono](https://hono.dev) 5.0.1, `@hono/node-server` 2.1.11 | Relayer HTTP server | MIT |
-| [Demeter](https://demeter.run) | Preprod provider | service |
+| [Demeter](https://demeter.run), [Blockfrost](https://blockfrost.io), [Koios](https://koios.rest) | Preprod chain providers, chosen with `PROVIDER` | services |
 
 Design reference only, no code taken: [`colll78/airdrop-linked-list`](https://github.com/colll78/airdrop-linked-list), a linked-list approach to tracking claimed airdrops, which this project replaces with a tree update.
 
