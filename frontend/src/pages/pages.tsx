@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link, useParams } from 'react-router'
 import { CampaignDetail } from '../features/campaigns/CampaignDetail'
 import { CampaignList } from '../features/campaigns/CampaignList'
@@ -8,7 +9,6 @@ import { takesNoRegistrations, useDeployment } from '../features/sponsor/queries
 import { ClaimRoute } from '../features/claim/ClaimRoute'
 import { ApiError } from '../shared/api/client'
 import { ErrorNotice, Loading } from '../shared/ui/Notice'
-import { PositionsList } from '../features/positions/PositionsList'
 import { WalletPrompt } from '../features/positions/WalletPrompt'
 import { paymentCredential } from '../shared/cardano/address'
 import { useWallet } from '../features/wallet/WalletProvider'
@@ -96,6 +96,9 @@ export function DetailPage({ claim = false }: { claim?: boolean }) {
   return <CampaignView policyId={policyId} claim={claim} />
 }
 
+// Reading a position needs the off-chain package, and with it Mesh: a few megabytes the other screens do not need.
+const PositionsList = lazy(() => import('../features/positions/PositionsList').then((m) => ({ default: m.PositionsList })))
+
 export function MyPositionsPage() {
   const { wallet } = useWallet()
   const credential = wallet.status === 'connected' ? paymentCredential(wallet.address) : null
@@ -103,7 +106,13 @@ export function MyPositionsPage() {
   return (
     <div className="stack">
       <h1>My positions</h1>
-      {hash !== null ? <PositionsList hash={hash} /> : <WalletPrompt />}
+      {hash !== null ? (
+        <Suspense fallback={<Loading label="Loading your positions" />}>
+          <PositionsList hash={hash} />
+        </Suspense>
+      ) : (
+        <WalletPrompt />
+      )}
     </div>
   )
 }
