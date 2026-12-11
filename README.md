@@ -74,7 +74,7 @@ just test     # Aiken tests, then off-chain tests, then the end-to-end tests on 
 just clean    # remove build artifacts
 ```
 
-`just test` starts its own throwaway devnet, so `INDEXER_URL` in the root `.env` must be empty. Optionally, `just -f devnet/Justfile dev` runs a persistent devnet and writes its connection details into `.env`.
+`just test` starts its own throwaway devnet, so `INDEXER_URL` in the root `.env` must be empty. On that devnet it also runs the claim app in a real browser (Chrome): the page, the relayer and the chain are real, and the wallet is a CIP-30 stand-in that signs with a `MeshWallet`. It skips itself when there is no Chrome. Optionally, `just -f devnet/Justfile dev` runs a persistent devnet and writes its connection details into `.env`.
 
 Against preprod, the off-chain code reads `DEMETER_API_KEY` ([Demeter](https://demeter.run)) from `off-chain/.env`, which is git-ignored. Preprod deployment is staged and records its state:
 
@@ -110,9 +110,9 @@ The validator went through two internal reviews, and every defence has a negativ
 
 Done: spec, validator and tests, MeshJS bindings, end-to-end tests on devnet, preprod deployment with a demo campaign and a batched claim, and the relayer (below).
 
-Started: the claim frontend (`frontend/`, run with `just frontend`) has its shell, wallet connection, API client and the campaign screens (list, detail, and the allocation of the connected wallet); the claim flow itself is not done yet.
+Done: the claim frontend (`frontend/`, run with `just frontend`): wallet connection, campaign screens and the claim itself, which verifies the relayer's plan before signing. A claim was signed with a real wallet on preprod, and the browser E2E covers it on devnet.
 
-Not done yet: end-to-end test of the claim in a browser, profitability pitch PDF.
+Not done yet: profitability pitch PDF.
 
 ## Relayer
 
