@@ -28,6 +28,18 @@ describe('positionGone', () => {
     expect(api.positions).toHaveBeenLastCalledWith(HASH, { limit: 50, offset: 100 })
   })
 
+  it('stops at the last page: no extra read when the total is an exact page', async () => {
+    const api = relayer(Array.from({ length: 50 }, (_, i) => at(i)))
+    expect(await positionGone(api, HASH, at(99).utxo)).toBe(true)
+    expect(api.positions).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads each page once, and no page past the end, when the output is not there', async () => {
+    const api = relayer(Array.from({ length: 120 }, (_, i) => at(i)))
+    expect(await positionGone(api, HASH, at(999).utxo)).toBe(true)
+    expect(api.positions).toHaveBeenCalledTimes(3)
+  })
+
   it('is true for a wallet with nothing left', async () => {
     expect(await positionGone(relayer([]), HASH, at(1).utxo)).toBe(true)
   })

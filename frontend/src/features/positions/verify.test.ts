@@ -52,6 +52,12 @@ describe('verifyWithdrawal: the chain, not the relayer, has the last word on wha
     expect((error as ClaimError).reason).toBe('invalid-plan')
   })
 
+  it('refuses to build a withdrawal when the chain has nothing free yet, even if the relayer showed nothing', () => {
+    const error = refusal(() => verifyWithdrawal({ held, terms, atMs: 0, beneficiary: ME, shown: [] }))
+    expect(error).toBeInstanceOf(ClaimError)
+    expect((error as ClaimError).reason).toBe('invalid-plan')
+  })
+
   it('refuses when the position on the chain has no more to release, whatever the relayer said', () => {
     const error = refusal(() => verifyWithdrawal({ held: { lovelace: 4_000_000n, [UNIT]: 500n }, terms, atMs: MID, beneficiary: ME, shown: shownHalf }))
     expect((error as ClaimError).reason).toBe('invalid-plan')
