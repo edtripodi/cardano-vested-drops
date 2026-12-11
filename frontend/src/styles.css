@@ -341,9 +341,9 @@ a.btn { text-decoration: none; }
 @media (prefers-reduced-motion: no-preference) { .skeleton { animation: pulse 1.4s ease-in-out infinite; } }
 @keyframes pulse { 50% { opacity: 0.55; } }
 
-/* claim: a modal on desktop, a bottom drawer (at most 80% of the viewport) on narrow screens.
+/* claim: a modal on desktop, a bottom drawer (at most 88% of the viewport) on narrow screens.
    Its size does not depend on the state of the claim. */
-.claim-dlg { --claim-h: 34rem; --claim-hm: 38.5rem; --status-h: 8.5rem; padding: 0; width: min(44rem, calc(100% - var(--s-32))); max-width: none; height: min(var(--claim-h), calc(100vh - var(--s-64))); height: min(var(--claim-h), calc(100dvh - var(--s-64))); max-height: calc(100vh - var(--s-64)); max-height: calc(100dvh - var(--s-64)); overflow: auto; }
+.claim-dlg { --claim-h: 35rem; --claim-hm: 40rem; --status-h: 8.5rem; padding: 0; width: min(44rem, calc(100% - var(--s-32))); max-width: none; height: min(var(--claim-h), calc(100vh - var(--s-64))); height: min(var(--claim-h), calc(100dvh - var(--s-64))); max-height: calc(100vh - var(--s-64)); max-height: calc(100dvh - var(--s-64)); overflow: auto; }
 .claim-dlg[open] { display: flex; flex-direction: column; }
 @media (min-width: 40em) and (max-width: 46.999em) { .claim-dlg { --claim-h: 35.5rem; --status-h: 10rem; } }
 @media (max-width: 39.999em) { .claim-dlg { --status-h: 7rem; } }
@@ -378,7 +378,7 @@ a.btn { text-decoration: none; }
 @media (max-width: 39.999em) {
   .m-only { display: block; }
   .d-only { display: none; }
-  .claim-dlg { width: 100%; margin: auto 0 0; height: min(var(--claim-hm), 80vh); height: min(var(--claim-hm), 80dvh); max-height: 80vh; max-height: 80dvh; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
+  .claim-dlg { width: 100%; margin: auto 0 0; height: min(var(--claim-hm), 88vh); height: min(var(--claim-hm), 88dvh); max-height: 88vh; max-height: 88dvh; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
   .claim-dlg[open] { animation: drawer 0.2s ease-out; }
 }
 .claim-dlg.withdraw-dlg { --claim-h: 36rem; }
