@@ -15,8 +15,8 @@ import type { WalletAdapter } from '../wallet/adapter'
 const NOW = Date.UTC(2026, 11, 11, 20, 41, 0)
 const HASH = BENEFICIARY.slice('key:'.length)
 
-function setup({ api = fakeApi(), connected = true }: { api?: Api; connected?: boolean } = {}) {
-  const adapter: WalletAdapter = { detect: () => ['lace'], connect: vi.fn(async () => ({ address: BENEFICIARY_ADDRESS, networkId: 0 })) }
+function setup({ api = fakeApi(), connected = true, wallets = ['lace'], networkId = 0 }: { api?: Api; connected?: boolean; wallets?: string[]; networkId?: number } = {}) {
+  const adapter: WalletAdapter = { detect: () => wallets, connect: vi.fn(async () => ({ address: BENEFICIARY_ADDRESS, networkId })) }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const user = userEvent.setup()
   if (connected) localStorage.setItem('vested-drops:wallet', 'lace')
@@ -39,11 +39,40 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('my positions', () => {
-  it('asks to connect a wallet and does not ask the relayer anything', async () => {
+  it('asks to connect a wallet, with the button on the page, and does not ask the relayer anything', async () => {
     const { api, main } = setup({ connected: false })
     expect(await main().findByRole('heading', { name: /my positions/i })).toBeInTheDocument()
     expect(main().getByText(/connect your wallet/i)).toBeInTheDocument()
+    expect(await main().findByRole('button', { name: /^connect lace$/i })).toBeInTheDocument()
     expect(api.positions).not.toHaveBeenCalled()
+  })
+
+  it('connects from the page, after the same confirmation as the menu, and then lists the positions', async () => {
+    const { api, main, user } = setup({ connected: false })
+    await user.click(await main().findByRole('button', { name: /^connect lace$/i }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^connect lace$/i }))
+    expect(await main().findAllByRole('listitem')).toHaveLength(2)
+    expect(api.positions).toHaveBeenCalledWith(HASH, { limit: 4, offset: 0 })
+    expect(main().queryByRole('button', { name: /^connect lace$/i })).toBeNull()
+  })
+
+  it('offers a button per wallet found', async () => {
+    const { main } = setup({ connected: false, wallets: ['lace', 'eternl'] })
+    expect(await main().findByRole('button', { name: /^connect lace$/i })).toBeInTheDocument()
+    expect(main().getByRole('button', { name: /^connect eternl$/i })).toBeInTheDocument()
+  })
+
+  it('says so when the browser has no wallet', async () => {
+    const { main } = setup({ connected: false, wallets: [] })
+    expect(await main().findByText(/no cardano wallet was found/i)).toBeInTheDocument()
+    expect(main().queryByRole('button', { name: /connect/i })).toBeNull()
+  })
+
+  it('says so when the wallet is not on a preprod account', async () => {
+    const { main, user } = setup({ connected: false, networkId: 1 })
+    await user.click(await main().findByRole('button', { name: /^connect lace$/i }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^connect lace$/i }))
+    expect(await main().findByText(/switch it to a preprod account/i)).toBeInTheDocument()
   })
 
   it('asks for the connected wallet\'s key hash, four at a time, and shows each position with what can be taken now', async () => {
