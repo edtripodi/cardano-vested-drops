@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assetLabel, formatAda, formatAsset, formatAssets, formatDateUtc, formatDuration, formatQuantity, formatRelative, shorten, walletLabel } from './format'
+import { assetLabel, formatAda, formatAsset, formatAssets, formatDateUtc, formatDuration, formatQuantity, formatRelative, formatUnit, shorten, walletLabel } from './format'
 
 describe('shorten', () => {
   const addr = 'addr_test1qp2fh9xqmd9hxs3y8w9m4jjsq2ssjqp83dqsqnx4w5n5m7h24nga'
@@ -77,5 +77,12 @@ describe('time', () => {
     expect(formatRelative(now - 10_000, now)).toBe('less than a minute ago')
     expect(formatRelative(now - 2 * 86_400_000, now)).toBe('2 days ago')
     expect(formatRelative(now + 86_400_000, now)).toBe('in 1 day')
+  })
+})
+
+describe('formatUnit', () => {
+  it('writes lovelace as ADA and a native unit by its readable name', () => {
+    expect(formatUnit('lovelace', '4000000')).toBe('4 ADA')
+    expect(formatUnit(`${'17'.repeat(28)}5644524f50`, '1000')).toBe('1,000 VDROP')
   })
 })

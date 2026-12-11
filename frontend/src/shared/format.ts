@@ -33,6 +33,12 @@ export function assetLabel(nameHex: string): string {
   return shorten(nameHex, 8, 4)
 }
 
+const POLICY_HEX = 56
+
+/** An amount of `lovelace` or of `policy ‖ name` (hex), as the relayer sends it. */
+export const formatUnit = (unit: string, quantity: string): string =>
+  unit === 'lovelace' ? formatAda(quantity) : formatAsset({ policy: unit.slice(0, POLICY_HEX), name: unit.slice(POLICY_HEX), total: quantity })
+
 export const formatAsset = (asset: AssetAmount): string => `${formatQuantity(asset.total)} ${assetLabel(asset.name)}`
 
 export const formatAssets = (assets: readonly AssetAmount[]): string =>

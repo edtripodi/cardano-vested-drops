@@ -107,6 +107,28 @@ export const allocationSchema = z.object({
   claimed: z.boolean(),
 })
 
+const unit = z.string().regex(/^(lovelace|([0-9a-f]{2}){28,})$/)
+const holder = z.object({ kind: z.enum(['key', 'script']), hash: hash })
+
+export const positionSchema = z.object({
+  utxo: outRef,
+  value: z.array(z.object({ unit, quantity: amount })),
+  vesting: z.array(z.object({ unit, total: amount })),
+  beneficiary: holder,
+  locker: holder,
+  startMs: count,
+  endMs: count,
+  recoveryMs: count,
+})
+
+export const positionsSchema = z.object({
+  positions: z.array(positionSchema),
+  total: count,
+  limit: count,
+  offset: count,
+  truncated: z.boolean(),
+})
+
 export const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
 export type Health = z.infer<typeof healthSchema>
@@ -117,4 +139,6 @@ export type Campaign = z.infer<typeof campaignSchema>
 export type ClaimPlan = z.infer<typeof claimPlanSchema>
 export type Deployment = z.infer<typeof deploymentSchema>
 export type Allocation = z.infer<typeof allocationSchema>
+export type Position = z.infer<typeof positionSchema>
+export type PositionPage = z.infer<typeof positionsSchema>
 export type Asset = z.infer<typeof asset>

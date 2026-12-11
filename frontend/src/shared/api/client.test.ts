@@ -9,6 +9,7 @@ import notFound from '../../../../spec/api-fixtures/error-not-found.json'
 import outOfSync from '../../../../spec/api-fixtures/error-out-of-sync.json'
 import claimPlan from '../../../../spec/api-fixtures/claim-plan.json'
 import health from '../../../../spec/api-fixtures/health.json'
+import positions from '../../../../spec/api-fixtures/positions.json'
 import { ApiError, createApi } from './client'
 
 const json = (body: unknown, status = 200) =>
@@ -44,6 +45,21 @@ describe('api client: valid responses', () => {
     await api.campaigns({ limit: 4, offset: 8, q: '  vd & co ' })
     await api.campaigns({ q: '   ' })
     expect(fetchFn.mock.calls.map((c) => c[0])).toEqual(['/v1/campaigns', '/v1/campaigns?limit=4&offset=8&q=vd+%26+co', '/v1/campaigns'])
+  })
+
+  it('reads a beneficiary\'s positions, asking for the page and keeping amounts as strings', async () => {
+    const { api, fetchFn } = apiWith(() => json(positions))
+    const page = await api.positions(allocation.beneficiary.replace(/^key:/, ''), { limit: 4, offset: 8 })
+    expect(fetchFn.mock.calls[0]?.[0]).toBe(`/v1/positions/${allocation.beneficiary.replace(/^key:/, '')}?limit=4&offset=8`)
+    expect(page.positions[0]).toMatchObject({ utxo: { outputIndex: 1 }, beneficiary: { kind: 'key' }, recoveryMs: 901000 })
+    expect(page.positions[0]?.value[1]?.quantity).toBe('1000')
+    expect(page).toMatchObject({ total: positions.total, truncated: positions.truncated })
+  })
+
+  it('rejects a positions answer whose amount is not a string of digits', async () => {
+    const bad = { ...positions, positions: [{ ...positions.positions[0], value: [{ unit: 'lovelace', quantity: 4000000 }] }] }
+    const { api } = apiWith(() => json(bad))
+    await expect(api.positions('ab'.repeat(28))).rejects.toMatchObject({ code: 'BAD_RESPONSE' })
   })
 
   it('reads a campaign detail and keeps amounts as strings', async () => {

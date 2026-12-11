@@ -4,10 +4,11 @@ import campaign from '../../../spec/api-fixtures/campaign.json'
 import claimPlanJson from '../../../spec/api-fixtures/claim-plan.json'
 import campaigns from '../../../spec/api-fixtures/campaigns.json'
 import deployment from '../../../spec/api-fixtures/deployment.json'
+import positionsJson from '../../../spec/api-fixtures/positions.json'
 import { vi } from 'vitest'
 import type { Api, ListQuery } from '../shared/api/client'
 import { ApiError } from '../shared/api/client'
-import { campaignSchema, campaignsSchema, allocationSchema, claimPlanSchema, deploymentSchema } from '../shared/api/schemas'
+import { campaignSchema, campaignsSchema, allocationSchema, claimPlanSchema, deploymentSchema, positionsSchema } from '../shared/api/schemas'
 import { keyAddress } from '../shared/cardano/test-address'
 
 export const fixtures = {
@@ -17,6 +18,7 @@ export const fixtures = {
   claimed: allocationSchema.parse(allocationClaimed),
   claimPlan: claimPlanSchema.parse(claimPlanJson),
   deployment: deploymentSchema.parse(deployment),
+  positions: positionsSchema.parse(positionsJson),
 }
 
 /** A preprod address whose payment credential is the fixture beneficiary's. */
@@ -42,6 +44,7 @@ export function fakeApi(overrides: Partial<Api> = {}): Api {
     allocation: vi.fn(async () => fixtures.allocation),
     claimPlan: vi.fn(async () => fixtures.claimPlan),
     deployment: vi.fn(async () => fixtures.deployment),
+    positions: vi.fn(async () => fixtures.positions),
     register: vi.fn(async () => fixtures.campaigns[0]!),
     ...overrides,
   }
