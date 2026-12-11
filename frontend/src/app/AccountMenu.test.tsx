@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -280,5 +280,139 @@ describe('menuKeyAction', () => {
     ['a', 2, null],
   ])('%s with the focus at %i does %j', (key, at, expected) => {
     expect(menuKeyAction(key, at)).toEqual(expected)
+  })
+})
+
+const pathOf = (el: Element) => el.querySelector('path')!.getAttribute('d')!
+const openMenu = async (state: WalletState, extra: Parameters<typeof setup>[1] = {}) => {
+  const made = setup(state, extra)
+  await made.user.click(made.button)
+  return made
+}
+
+describe('AccountMenu: what the avatar draws in each state', () => {
+  it.each([
+    ['connected', 'L', undefined, 'dot', 'M12 3l10 18H2z'],
+    ['wrong-network', '', 'bad', 'dot bad', 'M12 3l10 18H2z'],
+    ['connecting', '', 'neutral', null, 'M12 3a9 9 0 1 0 9 9'],
+    ['unavailable', '', 'neutral', null, 'M3 7a2 2 0 0 1 2-2h13v4'],
+    ['disconnected', '', 'neutral', null, 'M4 21a8 8 0 0 1 16 0'],
+  ])('%s: face, icon and dot', (key, initial, faceClass, dot, icon) => {
+    const { button } = setup(states[key]!)
+    const face = button.querySelector('.face')!
+    if (initial) {
+      expect(face).toHaveTextContent(initial)
+      expect(face.querySelector('svg')).toBeNull()
+    } else {
+      expect(pathOf(face)).toBe(icon)
+    }
+    expect(face.classList.contains('bad')).toBe(faceClass === 'bad')
+    expect(face.classList.contains('neutral')).toBe(faceClass === 'neutral')
+    const mark = button.querySelector('.dot')
+    expect(mark?.className.trim() ?? null).toBe(dot)
+  })
+
+  it('the spinner of a connection under way spins', () => {
+    const { button } = setup(states.connecting!)
+    expect(button.querySelector('svg')).toHaveClass('spin')
+  })
+
+  it.each(Object.keys(states))('%s: only a connection under way is announced as a status', async (key) => {
+    await openMenu(states[key]!)
+    expect(screen.queryAllByRole('status')).toHaveLength(key === 'connecting' ? 1 : 0)
+  })
+})
+
+describe('AccountMenu: the wallet items and what separates them', () => {
+  const separators = () => document.querySelectorAll('[role="separator"]').length
+
+  it.each([
+    ['unavailable', 1],
+    ['connecting', 1],
+    ['wrong-network', 2],
+    ['connected', 2],
+    ['disconnected', 2],
+  ])('%s: %i separators, one more when the wallet has something to offer', async (key, count) => {
+    await openMenu(states[key]!)
+    expect(separators()).toBe(count)
+  })
+
+  it('a wallet that is disconnected but has no wallet to connect offers nothing and adds no separator', async () => {
+    await openMenu({ status: 'disconnected', available: [] })
+    expect(separators()).toBe(1)
+    expect(screen.queryByRole('menuitem', { name: /^connect/i })).toBeNull()
+  })
+
+  it('each wallet to connect shows its own initial', async () => {
+    await openMenu(states.disconnected!)
+    expect(screen.getByRole('menuitem', { name: /connect lace/i }).querySelector('.face')).toHaveTextContent('L')
+    expect(screen.getByRole('menuitem', { name: /connect eternl/i }).querySelector('.face')).toHaveTextContent('E')
+  })
+
+  it('only Copy address carries the short address as a hint', async () => {
+    await openMenu(states.connected!)
+    expect(screen.getByRole('menuitem', { name: /copy address/i }).querySelector('.hint')).toHaveTextContent('addr_tes…4nga')
+    expect(screen.getByRole('menuitem', { name: /disconnect wallet/i }).querySelector('.hint')).toBeNull()
+  })
+
+  it.each([
+    ['dark', true],
+    ['light', false],
+  ] as const)('the %s theme item is %s-checked, with the tick only when it is on', async (theme, on) => {
+    await openMenu(states.connected!, { theme })
+    const item = screen.getByRole('menuitemcheckbox', { name: /dark theme/i })
+    expect(item).toHaveAttribute('aria-checked', String(on))
+    expect(item.querySelector('.menu-check') !== null).toBe(on)
+  })
+
+  it('Copied goes back to Copy address after a moment', async () => {
+    vi.useFakeTimers()
+    try {
+      const { button } = setup(states.connected!)
+      fireEvent.click(button)
+      fireEvent.click(screen.getByRole('menuitem', { name: /copy address/i }))
+      expect(screen.getByRole('menuitem', { name: /copied/i })).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(1499)
+      })
+      expect(screen.getByRole('menuitem', { name: /copied/i })).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(2)
+      })
+      expect(screen.getByRole('menuitem', { name: /copy address/i })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('AccountMenu: the focus after leaving the menu by a choice', () => {
+  it('stays where the choice sent it, not on the avatar, after Connect and Disconnect', async () => {
+    for (const [key, name] of [['disconnected', /connect lace/i], ['connected', /disconnect wallet/i]] as const) {
+      const { user, button, props } = await openMenu(states[key]!)
+      await user.click(screen.getByRole('menuitem', { name }))
+      expect(screen.queryByRole('menu')).toBeNull()
+      expect(button).not.toHaveFocus()
+      expect(vi.mocked(props.onConnect).mock.calls.length + vi.mocked(props.onDisconnect).mock.calls.length).toBe(1)
+      document.body.innerHTML = ''
+    }
+  })
+
+  it.each(['Campaigns', 'My positions', 'Wallets'])('stays off the avatar after the link %s', async (name) => {
+    const { user, button } = await openMenu(states.connected!)
+    await user.click(screen.getByRole('menuitem', { name }))
+    expect(button).not.toHaveFocus()
+  })
+
+  it('stays off the avatar after a click on the backdrop', async () => {
+    const { user, button } = await openMenu(states.connected!)
+    await user.click(document.querySelector('[data-backdrop]')!)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(button).not.toHaveFocus()
+  })
+
+  it('moves the focus to the first item when it opens', async () => {
+    await openMenu(states.connected!)
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem')[0]).toHaveFocus()
   })
 })
