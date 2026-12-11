@@ -35,6 +35,7 @@ import {
 } from "@meshsdk/core";
 
 import { CampaignContract, type CampaignRef, type SettingsRef } from "../src/campaign.js";
+import { relayerCampaignFile } from "../src/relayer-file.js";
 import { type CampaignDatum, CampaignTree, type Leaf } from "../src/campaign-data.js";
 import { createProvider, loadEnv, resolveNetwork } from "../src/node.js";
 import { getSettingsScripts, launchSettings } from "../src/settings.js";
@@ -299,21 +300,17 @@ async function main() {
     const c = state.campaign;
     if (!c || !state.token || !state.settings) throw new Error("Run the campaign stage first");
     const scripts = getSettingsScripts({ ...setup, seed: state.settings.seed });
-    const file = {
+    const file = relayerCampaignFile({
       ref: c.ref,
       deps: {
         vestingScriptHash: deserializeAddress(vestingScriptAddress(env.networkId)).scriptHash,
         settingsPolicy: scripts.policyId,
         settingsTokenName: scripts.tokenName,
-        maxCreationFee: String(CEILINGS.maxCreationFee),
-        maxClaimFee: String(CEILINGS.maxClaimFee),
+        ...CEILINGS,
       },
-      ...(state.refscript ? { scriptRef: state.refscript } : {}),
-      leaves: demoLeaves(c.beneficiaries, totalsOf(c)).map((l) => ({
-        beneficiary: `key:${l.beneficiary.hash}`,
-        bundle: l.bundle.map((a) => ({ policy: a.policy, name: a.name, total: String(a.total) })),
-      })),
-    };
+      scriptRef: state.refscript,
+      leaves: demoLeaves(c.beneficiaries, totalsOf(c)),
+    });
     const dir = resolve(here, "..", "..", "relayer", "campaigns");
     mkdirSync(dir, { recursive: true });
     const path = resolve(dir, `${c.policyId}.json`);

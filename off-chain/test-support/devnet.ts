@@ -18,7 +18,7 @@ import {
   YaciProvider,
 } from "@meshsdk/core";
 
-import { CampaignContract, type SettingsRef } from "../src/campaign.js";
+import { type CampaignDeps, CampaignContract, type SettingsRef } from "../src/campaign.js";
 import { type Credential } from "../src/campaign-data.js";
 import { hasBundledBlueprint } from "../src/blueprint.js";
 import { resolveNetwork } from "../src/node.js";
@@ -95,6 +95,7 @@ export type Devnet = {
   tokenName: string;
   settings: SettingsRef;
   contract: CampaignContract;
+  deps: CampaignDeps;
   vestingAddress: string;
   /** Slot of the devnet clock right now. */
   nowSlot: () => number;
@@ -159,19 +160,14 @@ export async function setupDevnet(options: DevnetOptions = {}): Promise<Devnet> 
     (u) => u.output.address === launched.scripts.address,
   )!;
 
-  const contract = new CampaignContract({
-    provider,
-    network,
-    networkId: 0,
-    wallet,
-    deps: {
-      vestingScriptHash: deserializeAddress(vestingScriptAddress(0)).scriptHash,
-      settingsPolicy: launched.scripts.policyId,
-      settingsTokenName: launched.scripts.tokenName,
-      maxCreationFee: 3_000_000n,
-      maxClaimFee: 2_000_000n,
-    },
-  });
+  const deps: CampaignDeps = {
+    vestingScriptHash: deserializeAddress(vestingScriptAddress(0)).scriptHash,
+    settingsPolicy: launched.scripts.policyId,
+    settingsTokenName: launched.scripts.tokenName,
+    maxCreationFee: 3_000_000n,
+    maxClaimFee: 2_000_000n,
+  };
+  const contract = new CampaignContract({ provider, network, networkId: 0, wallet, deps });
 
   return {
     provider,
@@ -183,6 +179,7 @@ export async function setupDevnet(options: DevnetOptions = {}): Promise<Devnet> 
     tokenName,
     settings: { utxo: settingsUtxo, creationFee, claimFee, feeAddress: treasuryAddress },
     contract,
+    deps,
     vestingAddress: vestingScriptAddress(0),
     nowSlot: () => slotAt(network, Date.now()),
   };
