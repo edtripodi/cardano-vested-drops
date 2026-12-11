@@ -378,6 +378,7 @@ a.btn { text-decoration: none; }
   .claim-dlg { width: 100%; margin: auto 0 0; height: min(var(--claim-hm), 80vh); height: min(var(--claim-hm), 80dvh); max-height: 80vh; max-height: 80dvh; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
   .claim-dlg[open] { animation: drawer 0.2s ease-out; }
 }
+.claim-dlg.withdraw-dlg { --claim-h: 36rem; }
 .claim-dlg.sponsor-dlg { --claim-h: 31rem; --claim-hm: 40rem; --status-h: 0rem; }
 .sponsor-dlg .dlg-body { gap: var(--s-8); }
 @keyframes drawer { from { transform: translateY(100%); } }
@@ -404,3 +405,26 @@ a.btn { text-decoration: none; }
 .runs li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-16); flex-wrap: nowrap; }
 .runs .run-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .runs li a, .runs li .btn { flex: none; }
+.positions { list-style: none; margin: 0; padding: 0; gap: var(--s-8); }
+.card.position { display: grid; gap: var(--s-4); padding: var(--s-8) var(--s-16); }
+.card.position .card-head { flex-direction: column; align-items: flex-start; gap: var(--s-4); }
+.card.position h2 { font-size: var(--fs-base); }
+.card.position .kv { gap: var(--s-4); }
+.card.position .kv > div { border-bottom: 0; padding-bottom: 0; }
+.card.position summary { min-height: 2.75rem; }
+@media (max-width: 47.9375em) {
+  .card.position { grid-template-columns: minmax(0, 1fr) auto; }
+  .card.position .card-head { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .card.position .kv { grid-column: 1 / -1; }
+  .card.position details { grid-column: 1; }
+  .card.position .withdraw { grid-column: 2; align-self: start; }
+  .card.position .hide-narrow { display: none; }
+}
+@media (min-width: 48em) {
+  .card.position { grid-template-columns: minmax(0, 1fr) minmax(0, 4fr) auto; align-items: center; gap: var(--s-4) var(--s-24); padding: var(--s-8) var(--s-24); }
+  .card.position .kv { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-8) var(--s-24); }
+  .card.position .kv > div { flex-direction: column; align-items: flex-start; border-bottom: 0; padding-bottom: 0; gap: 0; }
+  .card.position .kv dd { text-align: left; }
+  .card.position details { grid-column: 1 / -1; }
+  .card.position .withdraw { grid-column: 3; grid-row: 1; }
+}

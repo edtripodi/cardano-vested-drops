@@ -12,7 +12,7 @@ import { ApiProvider } from '../shared/api/ApiProvider'
 import type { Api } from '../shared/api/client'
 import { createQueryClient } from '../shared/api/query-client'
 import { walletLabel } from '../shared/format'
-import { DetailPage, ListPage, NotFoundPage } from '../pages/pages'
+import { DetailPage, ListPage, MyPositionsPage, NotFoundPage } from '../pages/pages'
 import { AccountMenu } from './AccountMenu'
 import { ConfirmDialog } from './ConfirmDialog'
 import { useTheme } from './theme'
@@ -53,6 +53,7 @@ function Shell() {
             wallet={wallet}
             theme={theme}
             campaignsCurrent={campaignsCurrent}
+            positionsCurrent={pathname === '/me'}
             onConnect={(name) => setQuestion({ kind: 'connect', name })}
             onDisconnect={() => setQuestion({ kind: 'disconnect' })}
             onCopy={copy}
@@ -65,6 +66,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<ListPage />} />
           <Route path="/sponsor/new" element={<ListPage sponsor />} />
+          <Route path="/me" element={<MyPositionsPage />} />
           <Route path="/c/:policyId" element={<DetailPage />} />
           <Route path="/c/:policyId/claim" element={<DetailPage claim />} />
           <Route path="*" element={<NotFoundPage />} />

@@ -290,6 +290,7 @@ describe('your allocation', () => {
     const aside = within(await panel(main))
     expect(await aside.findByText(/already claimed/i)).toBeInTheDocument()
     expect(aside.queryByRole('link', { name: /review claim/i })).toBeNull()
+    expect(aside.getByRole('link', { name: /my positions/i })).toHaveAttribute('href', '/me')
   })
 
   it('the relayer out of sync: retry offered, no claim link', async () => {

@@ -88,6 +88,9 @@ export function AllocationBody({ view }: { view: AllocationView }) {
       return (
         <Notice tone="ok" title="Already claimed" live="status">
           <p>Your vesting position was created. Nothing else to do here.</p>
+          <p>
+            <Link to="/me">See my positions</Link>
+          </p>
         </Notice>
       )
     case 'claimable':

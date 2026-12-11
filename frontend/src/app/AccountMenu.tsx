@@ -9,6 +9,7 @@ type Props = {
   wallet: WalletState
   theme: 'light' | 'dark'
   campaignsCurrent: boolean
+  positionsCurrent: boolean
   onConnect: (name: string) => void
   onDisconnect: () => void
   onCopy: () => void
@@ -78,7 +79,7 @@ function statusText(wallet: WalletState): string {
   }
 }
 
-export function AccountMenu({ wallet, theme, campaignsCurrent, onConnect, onDisconnect, onCopy, onToggleTheme }: Props) {
+export function AccountMenu({ wallet, theme, campaignsCurrent, positionsCurrent, onConnect, onDisconnect, onCopy, onToggleTheme }: Props) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const avatar = useRef<HTMLButtonElement>(null)
@@ -188,6 +189,12 @@ export function AccountMenu({ wallet, theme, campaignsCurrent, onConnect, onDisc
               {iconOf('list')}
               <span>Campaigns</span>
             </Link>
+            {wallet.status === 'connected' && (
+              <Link to="/me" role="menuitem" className="menu-item" aria-current={positionsCurrent ? 'page' : undefined} onClick={() => close(false)}>
+                {iconOf('clock')}
+                <span>My positions</span>
+              </Link>
+            )}
             <div role="separator" className="menu-sep" />
             <button type="button" role="menuitemcheckbox" aria-checked={theme === 'dark'} className="menu-item" onClick={onToggleTheme}>
               {iconOf('moon')}

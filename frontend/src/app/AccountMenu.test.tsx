@@ -19,6 +19,7 @@ function setup(wallet: WalletState, extra: Partial<Parameters<typeof AccountMenu
     wallet,
     theme: 'light' as const,
     campaignsCurrent: true,
+    positionsCurrent: false,
     onConnect: vi.fn(),
     onDisconnect: vi.fn(),
     onCopy: vi.fn(),
@@ -62,7 +63,7 @@ describe('AccountMenu: contents per wallet state', () => {
     unavailable: ['Campaigns', 'Dark theme'],
     disconnected: ['Connect Lace', 'Connect Eternl', 'Campaigns', 'Dark theme'],
     connecting: ['Campaigns', 'Dark theme'],
-    connected: ['Copy address', 'Disconnect wallet', 'Campaigns', 'Dark theme'],
+    connected: ['Copy address', 'Disconnect wallet', 'Campaigns', 'My positions', 'Dark theme'],
     'wrong-network': ['Disconnect wallet', 'Campaigns', 'Dark theme'],
   }
   it.each(Object.keys(expected))('%s', async (key) => {
@@ -71,6 +72,21 @@ describe('AccountMenu: contents per wallet state', () => {
     const labels = items()
     expect(labels).toHaveLength(expected[key]!.length)
     expected[key]!.forEach((want) => expect(labels.some((l) => l.includes(want))).toBe(true))
+  })
+
+  it('links My positions to /me, and marks it as the current page when it is', async () => {
+    const { user, button } = setup(states.connected!, { campaignsCurrent: false, positionsCurrent: true })
+    await user.click(button)
+    const link = screen.getByRole('menuitem', { name: /my positions/i })
+    expect(link).toHaveAttribute('href', '/me')
+    expect(link).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('menuitem', { name: /campaigns/i })).not.toHaveAttribute('aria-current')
+  })
+
+  it.each(['unavailable', 'disconnected', 'connecting', 'wrong-network'])('%s: no My positions, there is no wallet to ask for', async (key) => {
+    const { user, button } = setup(states[key]!)
+    await user.click(button)
+    expect(screen.queryByRole('menuitem', { name: /my positions/i })).toBeNull()
   })
 
   it('shows the wallet, the network and the short address when connected', async () => {

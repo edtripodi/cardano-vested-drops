@@ -8,6 +8,9 @@ import { takesNoRegistrations, useDeployment } from '../features/sponsor/queries
 import { ClaimRoute } from '../features/claim/ClaimRoute'
 import { ApiError } from '../shared/api/client'
 import { ErrorNotice, Loading } from '../shared/ui/Notice'
+import { PositionsList } from '../features/positions/PositionsList'
+import { paymentCredential } from '../shared/cardano/address'
+import { useWallet } from '../features/wallet/WalletProvider'
 
 export const POLICY_ID = /^[0-9a-f]{56}$/
 
@@ -89,4 +92,23 @@ export function DetailPage({ claim = false }: { claim?: boolean }) {
   const { policyId = '' } = useParams()
   if (!POLICY_ID.test(policyId)) return <NotFoundPage />
   return <CampaignView policyId={policyId} claim={claim} />
+}
+
+export function MyPositionsPage() {
+  const { wallet } = useWallet()
+  const credential = wallet.status === 'connected' ? paymentCredential(wallet.address) : null
+  const hash = credential?.startsWith('key:') ? credential.slice('key:'.length) : null
+  return (
+    <div className="stack">
+      <h1>My positions</h1>
+      {hash !== null ? (
+        <PositionsList hash={hash} />
+      ) : (
+        <div className="card stack-sm">
+          <h2>Connect your wallet</h2>
+          <p className="muted">Connect a preprod wallet from the account menu to see its vesting positions.</p>
+        </div>
+      )}
+    </div>
+  )
 }

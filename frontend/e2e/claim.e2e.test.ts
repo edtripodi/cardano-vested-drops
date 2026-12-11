@@ -139,6 +139,87 @@ const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr
     console.log(`requests of one claim (${requests.length}):\n${[...counts].map(([r, n]) => `  ${n} × ${r}`).join('\n')}`)
   })
 
+  // The schedule of the E2E campaign lasts a minute and a withdrawal is worked out a minute behind the clock
+  // (WITHDRAW_LEAD_MS), so a position can be taken from about a minute after its claim: first a part, then, a
+  // minute later, all of it. What the page promises is checked on the chain, never on the page.
+  async function connectLace(page: Page) {
+    await page.getByRole('button', { name: /account menu/i }).click()
+    await page.getByRole('menuitem', { name: /connect lace/i }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^connect lace$/i }).click()
+  }
+
+  /** Reloads `/me` until a row satisfies `ready`, up to `withinMs`; the page works out what is withdrawable only when it renders. */
+  async function waitForWithdrawable(page: Page, ready: (rowText: string) => boolean, withinMs = 420_000) {
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /withdraw from/i }) }).first()
+    for (const until = Date.now() + withinMs; Date.now() < until; ) {
+      // Give the page time to reconnect the wallet and read the list before looking, then reload to work the amounts out again.
+      await new Promise((r) => setTimeout(r, 6000))
+      if ((await row.count()) > 0 && ready(await row.innerText())) return row
+      await page.reload()
+    }
+    const hash = deserializeAddress(address).pubKeyHash
+    const listed = await (await fetch(`${relayerUrl}/v1/positions/${hash}`)).text()
+    throw new Error(`nothing became withdrawable in time\npage:\n${await page.locator('main').innerText()}\nrelayer: ${listed.slice(0, 1500)}\nnow: ${new Date().toISOString()}`)
+  }
+
+  const unitOf = () => result.tokenPolicy + result.tokenName
+  const quantityIn = async (address: string, unit: string) =>
+    (await provider.fetchAddressUTxOs(address)).flatMap((u) => u.output.amount).filter((a) => a.unit === unit).reduce((sum, a) => sum + BigInt(a.quantity), 0n)
+  async function eventually<T>(read: () => Promise<T>, ok: (value: T) => boolean, withinMs = 60_000): Promise<T> {
+    for (const until = Date.now() + withinMs; ; ) {
+      const value = await read()
+      if (ok(value) || Date.now() > until) return value
+      await new Promise((r) => setTimeout(r, 2000))
+    }
+  }
+
+  let taken = 0n
+
+  it('withdraws what has unlocked of the claimed position, and the chain shows exactly that', async () => {
+    const { page, requests } = await open('/me')
+    await connectLace(page)
+    const row = await waitForWithdrawable(page, (text) => /withdrawable\s+[\d,]+ drop/i.test(text))
+    await row.getByRole('button', { name: /withdraw from/i }).click()
+
+    const dialog = page.getByRole('dialog', { name: /withdraw from your position/i })
+    taken = BigInt((await dialog.locator('.amount').innerText()).match(/^([\d,]+) /)![1]!.replace(/,/g, ''))
+    expect(taken).toBeGreaterThan(0n)
+    expect(taken).toBeLessThan(1200n)
+    await dialog.getByRole('button', { name: /^withdraw [\d,]+ drop$/i }).click()
+    await dialog.getByText(/withdrawal confirmed/i).waitFor({ timeout: 240_000 })
+
+    // The wallet holds what was shown, the position holds the rest, and the position keeps its terms.
+    const mine = await eventually(async () => (await wallet.getBalance()).filter((a) => a.unit === unitOf()).reduce((n, a) => n + BigInt(a.quantity), 0n), (n) => n === taken)
+    expect(mine).toBe(taken)
+    const detail = (await (await fetch(`${relayerUrl}/v1/campaigns/${result.policyId}`)).json()) as { vestingAddress: string }
+    expect(await quantityIn(detail.vestingAddress, unitOf())).toBe(1200n - taken)
+
+    await dialog.getByRole('button', { name: /^done$/i }).click()
+    await page.getByRole('listitem').getByText(/withdrawable/i).first().waitFor()
+    // Reading is GET only; the browser asks nothing of the relayer but the list and the health.
+    expect(requests.filter((r) => r.startsWith('POST '))).toEqual([])
+    expect(requests.filter((r) => r.includes(' /chain')).every((r) => r.startsWith('GET '))).toBe(true)
+  })
+
+  it('takes the rest once the schedule has ended, ada included, and the position is gone', async () => {
+    const { page } = await open('/me')
+    await connectLace(page)
+    const row = await waitForWithdrawable(page, (text) => /withdrawable\s+.*ADA/i.test(text))
+    await row.getByRole('button', { name: /withdraw from/i }).click()
+
+    const dialog = page.getByRole('dialog', { name: /withdraw from your position/i })
+    await dialog.getByRole('button', { name: /^withdraw .*ADA/i }).click()
+    await dialog.getByText(/withdrawal confirmed/i).waitFor({ timeout: 240_000 })
+
+    const mine = await eventually(async () => (await wallet.getBalance()).filter((a) => a.unit === unitOf()).reduce((n, a) => n + BigInt(a.quantity), 0n), (n) => n === 1200n)
+    expect(mine).toBe(1200n)
+    const detail = (await (await fetch(`${relayerUrl}/v1/campaigns/${result.policyId}`)).json()) as { vestingAddress: string }
+    expect(await quantityIn(detail.vestingAddress, unitOf())).toBe(0n)
+
+    await dialog.getByRole('button', { name: /^done$/i }).click()
+    await page.getByText(/no vesting positions/i).waitFor()
+  })
+
   it('the leaf stays claimed after a reload: the relayer sees it and the app offers nothing more', async () => {
     const { page } = await open(`/c/${result.policyId}`)
     await page.getByRole('button', { name: /account menu/i }).click()
