@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Campaign } from '../../shared/api/schemas'
 import { claimFeeShown } from '../../shared/fees'
-import { formatAda, formatAssets, type AssetAmount } from '../../shared/format'
+import { formatAda, formatAssets, formatDuration, type AssetAmount } from '../../shared/format'
 import { CopyValue } from '../../shared/ui/CopyValue'
 import { Icon } from '../../shared/ui/Icon'
 import { Notice } from '../../shared/ui/Notice'
@@ -54,7 +54,9 @@ function Review({ campaign, claim }: { campaign: Campaign; claim: NonNullable<Cl
       </dl>
       <Notice tone="warn" title="Irreversible · no refunds">
         <p className="small">
-          Preprod demo with unaudited libraries. Unclaimed funds go back to the sponsor.{' '}
+          Preprod demo with unaudited libraries. Withdraw within{' '}
+          {campaign.datum ? formatDuration(campaign.datum.graceMs) : 'the grace period'} after vesting ends, or the sponsor
+          can take it back.{' '}
           <a href={REPO_RISKS} target="_blank" rel="noreferrer noopener">
             Full list of risks
           </a>

@@ -63,6 +63,7 @@ describe('claim dialog: what it shows before anything is sent', () => {
     expect(d.getByText(/locked, recoverable/i).nextSibling).toHaveTextContent('2 ADA')
     expect(d.getByText(/irreversible · no refunds/i)).toBeInTheDocument()
     expect(d.getByText(/unaudited libraries/i)).toBeInTheDocument()
+    expect(d.getByText(/withdraw within 1 day after vesting ends, or the sponsor can take it back/i)).toBeInTheDocument()
     expect(d.getByRole('list', { name: /claim steps/i, hidden: true })).toBeInTheDocument()
     expect(d.getByRole('button', { name: /claim 1,200 vdrop/i })).toBeEnabled()
   })
