@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Campaign } from '../../shared/api/schemas'
+import { claimFeeShown } from '../../shared/fees'
 import { formatAda, formatAssets, formatDateUtc, formatDuration, formatRelative, shorten } from '../../shared/format'
 import { CopyValue } from '../../shared/ui/CopyValue'
 import { Notice } from '../../shared/ui/Notice'
@@ -39,7 +40,7 @@ export function CampaignDetail({ campaign, nowMs, aside }: { campaign: Campaign;
       </nav>
       <div className="card-head">
         <h1>{campaignTitle(assets)}</h1>
-        <StatusBadge status={campaign.status} />
+        <StatusBadge status={campaign.status} fullyClaimed={campaign.leavesClaimed >= campaign.leavesTotal} />
       </div>
       {campaign.status === 'out-of-sync' && (
         <Notice tone="bad" title="Temporarily unavailable" live="status">
@@ -72,9 +73,9 @@ export function CampaignDetail({ campaign, nowMs, aside }: { campaign: Campaign;
           <Row label="Claim deadline">
             {formatDateUtc(campaign.claimDeadlineMs)} <span className="muted">({formatRelative(campaign.claimDeadlineMs, nowMs)})</span>
           </Row>
-          {datum && <Row label="Vesting">Linear, {formatDuration(datum.durationMs)} from claim</Row>}
+          {datum && <Row label="Vesting">Linear, {formatDuration(datum.durationMs)}</Row>}
           {datum && <Row label="Grace after vesting">{formatDuration(datum.graceMs)}</Row>}
-          <Row label="Claim fee">{formatAda(campaign.settings.claimFee)}</Row>
+          <Row label="Claim fee">{formatAda(claimFeeShown(campaign.settings.claimFee))}</Row>
           <Row label="Network">Cardano preprod</Row>
         </dl>
       </details>

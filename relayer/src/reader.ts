@@ -64,6 +64,8 @@ export function providerReader(provider: Provider, timeoutMs = TIMEOUT_MS): Chai
         return null;
       }),
 
+    utxosAt: (address) => guarded(async () => (await provider.fetchAddressUTxOs(address)).map(toChainUtxo)),
+
     txsAt: (address) =>
       guarded(async () =>
         (await provider.fetchAddressTxs(address, { order: oldestFirst(provider) })).map((tx) => ({

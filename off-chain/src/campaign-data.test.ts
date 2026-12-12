@@ -7,6 +7,7 @@ import {
   type Leaf,
   CampaignTree,
   bundleCbor,
+  claimedAtRoot,
   leafKey,
   leafValue,
   proofData,
@@ -124,5 +125,26 @@ describe("proof data", () => {
       }
     }
     expect([...seen].sort()).toEqual(["branch", "fork", "leaf"]);
+  });
+});
+
+describe("claimedAtRoot", () => {
+  const leaves = [leafA, leafB, leafE];
+  const rootAfter = async (claimed: Leaf[]) => {
+    const tree = await CampaignTree.build(leaves);
+    await tree.markClaimed(claimed.map((l) => l.beneficiary));
+    return tree.root;
+  };
+
+  it("finds which leaves a root has claimed, whatever the order they were claimed in", async () => {
+    for (const claimed of [[], [leafB], [leafE, leafA], leaves]) {
+      expect(await claimedAtRoot(leaves, await rootAfter(claimed))).toEqual(
+        leaves.filter((l) => claimed.includes(l)).map((l) => l.beneficiary),
+      );
+    }
+  });
+
+  it("refuses a root no set of claims reaches", async () => {
+    await expect(claimedAtRoot(leaves, "00".repeat(32))).rejects.toThrow("reached by no set of claims");
   });
 });

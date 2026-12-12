@@ -19,7 +19,14 @@ export type AllocationView =
 export function AllocationBody({ view }: { view: AllocationView }) {
   switch (view.kind) {
     case 'no-wallet':
-      return <p className="muted">No Cardano wallet was found in this browser. Install a CIP-30 wallet such as Lace or Eternl, then reload.</p>
+      return (
+        <>
+          <p className="muted">No Cardano wallet was found in this browser. Install a CIP-30 wallet such as Lace or Eternl, then reload.</p>
+          <Link className="btn secondary block" to="/wallets">
+            Get a wallet
+          </Link>
+        </>
+      )
     case 'connect':
       return (
         <>
@@ -88,6 +95,9 @@ export function AllocationBody({ view }: { view: AllocationView }) {
       return (
         <Notice tone="ok" title="Already claimed" live="status">
           <p>Your vesting position was created. Nothing else to do here.</p>
+          <p>
+            <Link to="/me">See my positions</Link>
+          </p>
         </Notice>
       )
     case 'claimable':
@@ -95,7 +105,7 @@ export function AllocationBody({ view }: { view: AllocationView }) {
         <>
           <p className="mono muted" title={view.address}>{shorten(view.address, 14, 8)}</p>
           <p className="amount">{formatAssets(view.bundle)}</p>
-          <p className="muted">Vests linearly for {view.vesting} after you claim.</p>
+          <p className="muted">Linear over {view.vesting}, starts within 10 min of your claim.</p>
           <Link className="btn block" to={view.claimPath}>
             Review claim
           </Link>

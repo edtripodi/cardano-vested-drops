@@ -91,6 +91,70 @@ describe('App: shell and routes', () => {
   })
 })
 
+describe('App: wallets page', () => {
+  it('lists every detected wallet with a Connect that asks first', async () => {
+    const { user, adapter } = setup('/wallets')
+    const main = within(screen.getByRole('main'))
+    expect(main.getByRole('heading', { level: 1, name: /wallets/i })).toBeInTheDocument()
+    expect(main.getAllByRole('listitem')).toHaveLength(2)
+    expect(main.queryByRole('link', { name: /get (lace|eternl)/i })).toBeNull()
+    expect(main.getByRole('button', { name: /reload to detect/i })).toBeInTheDocument()
+    await user.click(main.getAllByRole('button', { name: 'Connect' })[0]!)
+    expect(screen.getByRole('dialog', { name: /connect lace\?/i })).toBeInTheDocument()
+    expect(adapter.connect).not.toHaveBeenCalled()
+  })
+
+  it('offers to install only the wallets that were not detected', () => {
+    setup('/wallets', ['lace'])
+    const main = within(screen.getByRole('main'))
+    expect(main.queryByRole('link', { name: /get lace/i })).toBeNull()
+    expect(main.getByRole('link', { name: /get eternl/i })).toHaveAttribute('href', 'https://eternl.io/')
+    expect(main.getByRole('link', { name: /get eternl/i })).toHaveAttribute('rel', expect.stringContaining('noopener'))
+  })
+
+  it('without any wallet it says so', () => {
+    setup('/wallets', [])
+    const main = within(screen.getByRole('main'))
+    expect(main.getByText(/no cardano wallet was found/i)).toBeInTheDocument()
+    expect(main.getByRole('heading', { name: /connect a new wallet/i })).toBeInTheDocument()
+    expect(main.getByRole('link', { name: /get lace/i })).toHaveAttribute('href', 'https://www.lace.io/')
+  })
+
+  describe('the new-wallet card folds so the page fits a phone', () => {
+    const narrow = () => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('is folded on a narrow screen while wallets are listed', () => {
+      narrow()
+      setup('/wallets')
+      expect(within(screen.getByRole('main')).getByRole('group', { name: /connect a new wallet/i })).not.toHaveAttribute('open')
+    })
+
+    it('stays open on a narrow screen when no wallet was found', () => {
+      narrow()
+      setup('/wallets', [])
+      expect(within(screen.getByRole('main')).getByRole('group', { name: /connect a new wallet/i })).toHaveAttribute('open')
+    })
+
+    it('is open on a wide screen', () => {
+      setup('/wallets')
+      expect(within(screen.getByRole('main')).getByRole('group', { name: /connect a new wallet/i })).toHaveAttribute('open')
+    })
+  })
+
+  it('a connected wallet shows its address and a Disconnect that asks first; the others wait', async () => {
+    const { user, adapter, pending } = setup('/wallets')
+    const main = within(screen.getByRole('main'))
+    await user.click(main.getAllByRole('button', { name: 'Connect' })[0]!)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /connect lace/i }))
+    await act(async () => pending.resolve({ address: ADDR, networkId: 0 }))
+    expect(await main.findByText(/connected · preprod/i)).toBeInTheDocument()
+    expect(main.getByRole('button', { name: 'Connect' })).toBeDisabled()
+    await user.click(main.getByRole('button', { name: 'Disconnect' }))
+    expect(screen.getByRole('dialog', { name: /disconnect wallet\?/i })).toBeInTheDocument()
+  })
+})
+
 describe('App: wallet flow', () => {
   it('detects wallets and offers them in the menu', async () => {
     const { user, avatar } = setup()

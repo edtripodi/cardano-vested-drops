@@ -3,10 +3,10 @@ use aiken/collection/list
 use aiken/crypto.{blake2b_256}
 use aiken/interval
 use aiken/primitive/bytearray
-use cardano/address.{Script, VerificationKey}
+use cardano/address.{Address, Script, VerificationKey}
 use cardano/assets
 use cardano/transaction.{
-  InlineDatum, Input, Output, OutputReference, Transaction,
+  DatumHash, InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting
 use vested_drops/fixtures
@@ -428,6 +428,80 @@ test test_vd06_vesting_output_at_a_key_address_is_rejected() fail {
     address: scenario.fee_address(),
   }
   claim([item_a()], with_output(claim_a_tx(), 1, wrong))
+}
+
+test test_vd06_vesting_output_with_a_datum_hash_is_rejected() fail {
+  let hashed = Output {
+    ..vesting_output(VerificationKey(fixtures.hash_a), fixtures.total_a, upper),
+    datum: DatumHash(#"aa"),
+  }
+  claim([item_a()], with_output(claim_a_tx(), 1, hashed))
+}
+
+test test_vd06_vesting_output_without_a_datum_is_rejected() fail {
+  let bare = Output {
+    ..vesting_output(VerificationKey(fixtures.hash_a), fixtures.total_a, upper),
+    datum: NoDatum,
+  }
+  claim([item_a()], with_output(claim_a_tx(), 1, bare))
+}
+
+test test_vd06_vesting_output_with_a_stake_credential_is_rejected() fail {
+  let staked = Output {
+    ..vesting_output(VerificationKey(fixtures.hash_a), fixtures.total_a, upper),
+    address: Address {
+      payment_credential: Script(vesting_hash),
+      stake_credential: Some(address.Inline(VerificationKey(fixtures.hash_b))),
+    },
+  }
+  claim([item_a()], with_output(claim_a_tx(), 1, staked))
+}
+
+test test_vd06_a_second_output_at_the_campaign_address_is_rejected() fail {
+  let tx = claim_a_tx()
+  claim(
+    [item_a()],
+    Transaction {
+      ..tx,
+      outputs: list.concat(
+        tx.outputs,
+        [continuation(fixtures.root_1, fixtures.total_a, 1)],
+      ),
+    },
+  )
+}
+
+test test_vd09_fee_output_with_a_datum_hash_is_rejected() fail {
+  let hashed = Output {
+    ..fee_output(claim_fee, campaign_policy),
+    datum: DatumHash(#"aa"),
+  }
+  claim([item_a()], with_output(claim_a_tx(), 2, hashed))
+}
+
+test test_vd09_fee_output_without_a_datum_is_rejected() fail {
+  let bare = Output { ..fee_output(claim_fee, campaign_policy), datum: NoDatum }
+  claim([item_a()], with_output(claim_a_tx(), 2, bare))
+}
+
+test a_negative_settings_fee_is_charged_at_the_ceiling() {
+  let tx = Transaction {
+    ..with_output(claim_a_tx(), 2, fee_output(1_000_000, campaign_policy)),
+    reference_inputs: [scenario.settings_with(creation_fee, -1)],
+  }
+  claim([item_a()], tx)
+}
+
+test test_vd09_a_negative_settings_fee_counts_as_the_ceiling() fail {
+  let tx = Transaction {
+    ..with_output(claim_a_tx(), 2, fee_output(999_999, campaign_policy)),
+    reference_inputs: [scenario.settings_with(creation_fee, -1)],
+  }
+  claim([item_a()], tx)
+}
+
+test test_vd05_create_without_an_upper_bound_is_rejected() fail {
+  create(Transaction { ..create_tx(), validity_range: interval.after(lower) })
 }
 
 test test_vd06_continuation_with_a_reference_script_is_rejected() fail {

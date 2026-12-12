@@ -23,6 +23,7 @@ const REQUIRED = [
   "allocation",
   "allocation-claimed",
   "claim-plan",
+  "positions",
   "deployment",
   "error-not-found",
   "error-out-of-sync",
@@ -36,6 +37,7 @@ const AMOUNT_KEYS = new Set(["quantity", "total", "lovelace", "reserve", "creati
 const INTEGER_KEYS = new Set([
   "claimDeadlineMs", "durationMs", "graceMs", "maxRangeWidthMs", "nowMs", "tipSlot",
   "leaves", "leavesTotal", "leavesClaimed", "maxClaimsPerTx", "maxLeaves", "totalCampaigns", "limit", "offset", "outputIndex", "skip", "nibble",
+  "startMs", "endMs", "recoveryMs",
 ]);
 const HEX_KEYS = new Set([
   "policyId", "policy", "name", "tokenName", "txHash", "root", "nextRoot", "plutusData",
@@ -63,10 +65,16 @@ describe("api fixtures: conventions of spec/api.md", () => {
     it(`${name}: amounts are decimal strings, times and counts are integers, bytes are lowercase hex`, () => {
       const problems: string[] = [];
       walk(load(name), name, (key, v, path) => {
-        if (AMOUNT_KEYS.has(key) && !(typeof v === "string" && /^\d+$/.test(v))) problems.push(`${path}: amount must be a decimal string`);
+        const isCount = path === "positions.total";
+        const isPartyObject = name === "positions" && (key === "beneficiary" || key === "locker");
+        if (isCount && !(typeof v === "number" && Number.isSafeInteger(v))) problems.push(`${path}: must be a safe integer`);
+        if (AMOUNT_KEYS.has(key) && !isCount && !(typeof v === "string" && /^\d+$/.test(v))) problems.push(`${path}: amount must be a decimal string`);
         if (INTEGER_KEYS.has(key) && !(typeof v === "number" && Number.isSafeInteger(v))) problems.push(`${path}: must be a safe integer`);
         if (HEX_KEYS.has(key) && !(typeof v === "string" && /^[0-9a-f]*$/.test(v))) problems.push(`${path}: must be lowercase hex`);
-        if (CREDENTIAL_KEYS.has(key) && !(typeof v === "string" && /^(key|script):[0-9a-f]{56}$/.test(v))) problems.push(`${path}: must be key:<56 hex> or script:<56 hex>`);
+        if (isPartyObject) {
+          const party = v as { kind?: unknown; hash?: unknown };
+          if (!((party.kind === "key" || party.kind === "script") && typeof party.hash === "string" && /^[0-9a-f]{56}$/.test(party.hash))) problems.push(`${path}: must be { kind: key | script, hash: <56 hex> }`);
+        } else if (CREDENTIAL_KEYS.has(key) && !(typeof v === "string" && /^(key|script):[0-9a-f]{56}$/.test(v))) problems.push(`${path}: must be key:<56 hex> or script:<56 hex>`);
         if (ADDRESS_KEYS.has(key) && !(typeof v === "string" && /^addr_test1[0-9a-z]+$/.test(v))) problems.push(`${path}: must be a preprod address`);
       });
       expect(problems).toEqual([]);

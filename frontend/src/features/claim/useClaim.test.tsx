@@ -13,7 +13,7 @@ const confirmedAs = (hash: string): ClaimEngine['run'] => async (_r, onStage) =>
 }
 
 const setup = (run: ClaimEngine['run']) => {
-  const engine: ClaimEngine = { run: vi.fn(run) }
+  const engine: ClaimEngine = { run: vi.fn(run), withdraw: vi.fn() }
   return { engine, ...renderHook(() => useClaim(engine, request)) }
 }
 

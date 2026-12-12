@@ -33,7 +33,7 @@ After `claim_deadline`, the authority may sweep whatever was not claimed.
 - **Authority**: may sweep after `claim_deadline`. Is also the `locker` of every vesting position created (it may recover what a beneficiary leaves unclaimed after `recovery_time`).
 - **Claimer**: whoever submits a claim. Pays network fees and the claim fee. Gains nothing from the claim itself.
 - **Beneficiary**: the credential named in the leaf. Owns the resulting vesting position.
-- **Relayer** (off-chain): keeps the tree, serves fresh proofs and batches claims. Not trusted; anyone can claim without it.
+- **Relayer** (off-chain): keeps the tree and serves fresh proofs and claim plans. It never signs or submits; whoever builds the transaction batches the claims. Not trusted; anyone can claim without it.
 - **Settings authority**: may change the fee floors through the Settings protocol's propose/apply delay.
 
 ## 3. State model
@@ -72,6 +72,17 @@ After `claim_deadline`, the authority may sweep whatever was not claimed.
 - **Encoding of `serialise`**: the CBOR of the bundle as a Plutus `Data` value, byte for byte as Aiken's `cbor.serialise` produces it: a non-empty list and the fields of a constructor are indefinite-length (`9f … ff`), `VestedAsset` is constructor 0 (tag 121), byte strings up to 64 bytes are definite-length, and integers use the shortest form. The sponsor's tooling must produce exactly these bytes, or the claim's hash will not match the leaf.
 - **Claimed marker**: the single byte `0x00`. It can never equal a 32-byte hash, and no transition leaves it.
 
+**Published leaf list.** The sponsor publishes the leaves as one JSON document, the campaign file that the relayer takes (`spec/api.md`, `POST /v1/campaigns`):
+
+```
+{ ref:  { tokenName, seed: { txHash, outputIndex } },
+  deps: { vestingScriptHash, settingsPolicy, settingsTokenName, maxCreationFee, maxClaimFee },
+  scriptRef?: { txHash, outputIndex },
+  leaves: [ { beneficiary: "key:<hash>" | "script:<hash>", bundle: [ { policy, name, total } ] } ] }
+```
+
+Hashes, policy IDs and asset names are lowercase hex, amounts are decimal strings. `ref` and `deps` give the campaign's script hash and `leaves` give its root, so anyone can check the document against the chain.
+
 ### 3.4 Redeemers
 
 | Purpose | Redeemer | Action |
@@ -98,7 +109,7 @@ Read from the Settings UTxO's `current` value, which the library keeps as opaque
 | **Outputs** | Exactly one **campaign output** carries the NFT: at the campaign script address with no stake credential, an inline `CampaignDatum`, no reference script, and a value covering every `allocated` total, plus `leaves × reserve` lovelace, plus `MIN_CAMPAIGN_LOVELACE` (5 ada, see §10). One **creation fee output** (§5). |
 | **Reference inputs** | The Settings UTxO. |
 | **Authorization** | `authority`. |
-| **Constraints** | The datum is well-formed (§3.2): `root` is 32 bytes, `duration`, `grace`, `max_range_width`, `leaves` and `max_claims_per_tx` are positive, `reserve >= 0`, `allocated` is a valid non-empty bundle of at most 8 entries; `claim_deadline` is later than the upper bound of the creating transaction's validity range, which must be finite; the thread token is minted in quantity exactly one. |
+| **Constraints** | The datum is well-formed (§3.2): `root` is 32 bytes, `duration`, `grace`, `max_range_width`, `leaves` and `max_claims_per_tx` are positive, `reserve >= MIN_RESERVE`, `allocated` is a valid non-empty bundle of at most `MAX_CAMPAIGN_ASSETS` (4) entries; `claim_deadline` is later than the upper bound of the creating transaction's validity range, which must be finite; the thread token is minted in quantity exactly one. |
 
 The validator cannot check that `allocated` equals the sum of the leaves: only the root is on-chain. See §7.
 
@@ -234,5 +245,3 @@ Every defence in §7 has a test that makes it fail, on a real devnet: replayed c
 
 - Stake credential for vesting outputs (none in v1).
 - Constants measured in §8: `MAX_CLAIMS_CEILING` (12), `MAX_ASSETS_PER_LEAF` (4), `MAX_CAMPAIGN_ASSETS` (4), `MIN_CAMPAIGN_LOVELACE` (5 ada) and `MIN_RESERVE` (2 ada). They were measured on a devnet with preprod's `coinsPerUtxoByte`; they are to be confirmed against preprod's protocol parameters at deployment, and `MIN_CAMPAIGN_LOVELACE` and `MIN_RESERVE` move if those parameters change.
-- Publication format for the leaf list.
-- Whether the Settings value uses the library's typed variant or the generic one.

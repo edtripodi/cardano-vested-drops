@@ -40,7 +40,11 @@ export async function installTestWallet(page: Page, wallet: MeshWallet): Promise
         return wallet.signTx(tx, partial, false) // CIP-30 answers with the witness set, not the whole transaction
       }
       case 'submitTx':
-        return wallet.submitTx(args[0] as string)
+        // The app only sees a generic SUBMIT_FAILED: the ledger's own reason goes to the test log.
+        return wallet.submitTx(args[0] as string).catch((error: unknown) => {
+          console.error(`test wallet: submitTx refused: ${error instanceof Error ? `${error.message} ${JSON.stringify((error as { cause?: unknown }).cause)}` : String(error)}`.slice(0, 1500))
+          throw error
+        })
       default:
         throw new Error(`the test wallet does not do ${method}`)
     }

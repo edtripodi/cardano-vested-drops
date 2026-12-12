@@ -8,3 +8,12 @@ export function useConnectRequest(): (name: string) => void {
   if (!request) throw new Error('useConnectRequest must be used inside the app shell')
   return request
 }
+
+/** Asks the shell to confirm and end the wallet session. */
+export const DisconnectRequestContext = createContext<(() => void) | null>(null)
+
+export function useDisconnectRequest(): () => void {
+  const request = useContext(DisconnectRequestContext)
+  if (!request) throw new Error('useDisconnectRequest must be used inside the app shell')
+  return request
+}

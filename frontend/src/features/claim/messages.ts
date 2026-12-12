@@ -23,6 +23,11 @@ export const FAILURES: Record<ClaimFailure, { title: string; text: string; retry
   'rejected-by-user': { title: 'Signature rejected', text: 'You declined to sign in your wallet. Nothing was sent.', retry: true },
   'insufficient-funds': { title: 'Not enough ADA', text: 'Not enough ADA for the fees and the minimum position balance.', retry: true },
   'wrong-network': { title: 'Wrong network', text: 'Your wallet is not on a preprod account.', retry: true },
+  'wallet-out-of-sync': {
+    title: 'Your wallet is out of sync',
+    text: 'Your wallet built this on a transaction the chain does not have. Nothing was sent. Wait a few minutes or resync the wallet, then try again.',
+    retry: true,
+  },
   'invalid-plan': { title: "The server's answer was refused", text: 'It does not match the campaign, so nothing was signed. Try again later.', retry: true },
   'too-late': { title: 'The claim window is closing', text: 'The campaign is closed or about to close. Nothing was sent.', retry: false },
   'already-claimed': { title: 'Already claimed', text: 'This allocation was already claimed. Nothing was sent.', retry: false },

@@ -36,7 +36,7 @@ import {
 
 import { CampaignContract, type CampaignRef, type SettingsRef } from "../src/campaign.js";
 import { relayerCampaignFile } from "../src/relayer-file.js";
-import { type CampaignDatum, CampaignTree, type Leaf } from "../src/campaign-data.js";
+import { type CampaignDatum, CampaignTree, claimedAtRoot, decodeCampaignDatum, type Leaf } from "../src/campaign-data.js";
 import { createProvider, loadEnv, resolveNetwork } from "../src/node.js";
 import { getSettingsScripts, launchSettings } from "../src/settings.js";
 
@@ -331,16 +331,20 @@ async function main() {
     const { contract, settings } = await contractFor();
     const totals = totalsOf(c);
     const leaves = demoLeaves(c.beneficiaries, totals);
-    const tree = await CampaignTree.build(leaves);
-    await tree.markClaimed(c.claimed.map((i) => leaves[i]!.beneficiary));
-    const datum = demoDatum(totals, c.claimDeadlineMs, tree.root);
-    const pending = leaves.map((_, i) => i).filter((i) => !c.claimed.includes(i)).slice(0, datum.maxClaimsPerTx);
-    if (pending.length === 0) return console.log("claim: every leaf is already claimed");
-    const plan = await tree.planClaims(pending.map((i) => leaves[i]!.beneficiary));
     const utxo = (await provider.fetchAddressUTxOs(c.address)).find((u) =>
       u.output.amount.some((a) => a.unit === c.policyId + c.ref.tokenName),
     );
     if (!utxo) throw new Error("The campaign UTxO was not found");
+    // The chain, not deployment/<network>.json, says what is claimed: claims also come from the frontend.
+    const datum = decodeCampaignDatum(utxo.output.plutusData ?? "");
+    const claimedKeys = new Set((await claimedAtRoot(leaves, datum.root)).map((b) => b.hash));
+    c.claimed = leaves.flatMap((l, i) => (claimedKeys.has(l.beneficiary.hash) ? [i] : []));
+    if (!dry) save();
+    const tree = await CampaignTree.build(leaves);
+    await tree.markClaimed(leaves.filter((_, i) => c.claimed.includes(i)).map((l) => l.beneficiary));
+    const pending = leaves.map((_, i) => i).filter((i) => !c.claimed.includes(i)).slice(0, datum.maxClaimsPerTx);
+    if (pending.length === 0) return console.log("claim: every leaf is already claimed");
+    const plan = await tree.planClaims(pending.map((i) => leaves[i]!.beneficiary));
     const scriptUtxo = state.refscript
       ? (await provider.fetchUTxOs(state.refscript.txHash)).find(
           (u) => u.input.outputIndex === state.refscript!.outputIndex,

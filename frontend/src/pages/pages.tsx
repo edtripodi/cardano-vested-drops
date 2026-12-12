@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link, useParams } from 'react-router'
 import { CampaignDetail } from '../features/campaigns/CampaignDetail'
 import { CampaignList } from '../features/campaigns/CampaignList'
@@ -8,6 +9,10 @@ import { takesNoRegistrations, useDeployment } from '../features/sponsor/queries
 import { ClaimRoute } from '../features/claim/ClaimRoute'
 import { ApiError } from '../shared/api/client'
 import { ErrorNotice, Loading } from '../shared/ui/Notice'
+import { WalletPrompt } from '../features/positions/WalletPrompt'
+import { paymentCredential } from '../shared/cardano/address'
+import { useWallet } from '../features/wallet/WalletProvider'
+import { WalletList } from '../features/wallet/WalletList'
 
 export const POLICY_ID = /^[0-9a-f]{56}$/
 
@@ -89,4 +94,37 @@ export function DetailPage({ claim = false }: { claim?: boolean }) {
   const { policyId = '' } = useParams()
   if (!POLICY_ID.test(policyId)) return <NotFoundPage />
   return <CampaignView policyId={policyId} claim={claim} />
+}
+
+// Reading a position needs the off-chain package, and with it Mesh: a few megabytes the other screens do not need.
+const PositionsList = lazy(() => import('../features/positions/PositionsList').then((m) => ({ default: m.PositionsList })))
+
+export function MyPositionsPage() {
+  const { wallet } = useWallet()
+  const credential = wallet.status === 'connected' ? paymentCredential(wallet.address) : null
+  const hash = credential?.startsWith('key:') ? credential.slice('key:'.length) : null
+  return (
+    <div className="stack">
+      <h1>My positions</h1>
+      {hash !== null ? (
+        <Suspense fallback={<Loading label="Loading your positions" />}>
+          <PositionsList hash={hash} />
+        </Suspense>
+      ) : (
+        <WalletPrompt />
+      )}
+    </div>
+  )
+}
+
+export function WalletsPage() {
+  return (
+    <div className="stack">
+      <div>
+        <h1>Wallets</h1>
+        <p className="lead">The wallets found in this browser. This app only works on the Cardano preprod test network.</p>
+      </div>
+      <WalletList />
+    </div>
+  )
 }

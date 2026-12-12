@@ -279,6 +279,8 @@ footer { border-top: var(--hairline) solid var(--border); background: var(--surf
 .pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s-16); }
 @media (max-width: 47.9375em) {
   .card.link .hide-narrow { display: none; }
+  /* The campaign ID is what tells two links apart: out of sight on a phone, but still in the link's name. */
+  .card.link .sr-narrow { position: absolute; width: 0.0625rem; height: 0.0625rem; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .card.link { gap: var(--s-8); padding: var(--s-8) var(--s-16); }
   .card.link .card-head { flex-wrap: nowrap; align-items: center; }
   .card.link h2 { font-size: var(--fs-base); }
@@ -326,6 +328,7 @@ footer { border-top: var(--hairline) solid var(--border); background: var(--surf
 .notice.bad { background: var(--bad-bg); color: var(--bad-fg); }
 .notice-title { font-weight: 600; }
 .notice-actions { margin-top: var(--s-16); }
+.notice a { text-decoration: underline; }
 .notice .btn.secondary { color: inherit; border-color: currentColor; }
 
 .btn.block { width: 100%; text-decoration: none; }
@@ -338,9 +341,9 @@ a.btn { text-decoration: none; }
 @media (prefers-reduced-motion: no-preference) { .skeleton { animation: pulse 1.4s ease-in-out infinite; } }
 @keyframes pulse { 50% { opacity: 0.55; } }
 
-/* claim: a modal on desktop, a bottom drawer (at most 80% of the viewport) on narrow screens.
+/* claim: a modal on desktop, a bottom drawer (at most 88% of the viewport) on narrow screens.
    Its size does not depend on the state of the claim. */
-.claim-dlg { --claim-h: 34rem; --claim-hm: 38.5rem; --status-h: 8.5rem; padding: 0; width: min(44rem, calc(100% - var(--s-32))); max-width: none; height: min(var(--claim-h), calc(100vh - var(--s-64))); height: min(var(--claim-h), calc(100dvh - var(--s-64))); max-height: calc(100vh - var(--s-64)); max-height: calc(100dvh - var(--s-64)); overflow: auto; }
+.claim-dlg { --claim-h: 35rem; --claim-hm: 40rem; --status-h: 8.5rem; padding: 0; width: min(44rem, calc(100% - var(--s-32))); max-width: none; height: min(var(--claim-h), calc(100vh - var(--s-64))); height: min(var(--claim-h), calc(100dvh - var(--s-64))); max-height: calc(100vh - var(--s-64)); max-height: calc(100dvh - var(--s-64)); overflow: auto; }
 .claim-dlg[open] { display: flex; flex-direction: column; }
 @media (min-width: 40em) and (max-width: 46.999em) { .claim-dlg { --claim-h: 35.5rem; --status-h: 10rem; } }
 @media (max-width: 39.999em) { .claim-dlg { --status-h: 7rem; } }
@@ -375,9 +378,10 @@ a.btn { text-decoration: none; }
 @media (max-width: 39.999em) {
   .m-only { display: block; }
   .d-only { display: none; }
-  .claim-dlg { width: 100%; margin: auto 0 0; height: min(var(--claim-hm), 80vh); height: min(var(--claim-hm), 80dvh); max-height: 80vh; max-height: 80dvh; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
+  .claim-dlg { width: 100%; margin: auto 0 0; height: min(var(--claim-hm), 88vh); height: min(var(--claim-hm), 88dvh); max-height: 88vh; max-height: 88dvh; border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
   .claim-dlg[open] { animation: drawer 0.2s ease-out; }
 }
+.claim-dlg.withdraw-dlg { --claim-h: 36rem; }
 .claim-dlg.sponsor-dlg { --claim-h: 31rem; --claim-hm: 40rem; --status-h: 0rem; }
 .sponsor-dlg .dlg-body { gap: var(--s-8); }
 @keyframes drawer { from { transform: translateY(100%); } }
@@ -404,3 +408,34 @@ a.btn { text-decoration: none; }
 .runs li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-16); flex-wrap: nowrap; }
 .runs .run-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .runs li a, .runs li .btn { flex: none; }
+.wallets { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-8); }
+.wallet-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-16); row-gap: var(--s-4); }
+.wallet-row > .face { grid-column: 1; grid-row: 1; }
+.wallet-row > .btn { grid-column: 3; grid-row: 1; white-space: nowrap; }
+.wallet-info { display: contents; }
+.wallet-info h2 { grid-column: 2; grid-row: 1; font-size: var(--fs-base); min-width: 0; }
+.wallet-info > :not(h2) { grid-column: 2 / -1; min-width: 0; }
+.wallet-actions { display: flex; gap: var(--s-8); flex-wrap: wrap; }
+.positions { list-style: none; margin: 0; padding: 0; gap: var(--s-8); }
+.card.position { display: grid; gap: var(--s-4); padding: var(--s-8) var(--s-16); }
+.card.position .card-head { flex-direction: column; align-items: flex-start; gap: var(--s-4); }
+.card.position h2 { font-size: var(--fs-base); }
+.card.position .kv { gap: var(--s-4); }
+.card.position .kv > div { border-bottom: 0; padding-bottom: 0; }
+.card.position summary { min-height: 2.75rem; }
+@media (max-width: 47.9375em) {
+  .card.position { grid-template-columns: minmax(0, 1fr) auto; }
+  .card.position .card-head { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .card.position .kv { grid-column: 1 / -1; }
+  .card.position details { grid-column: 1; }
+  .card.position .withdraw { grid-column: 2; align-self: start; }
+  .card.position .hide-narrow { display: none; }
+}
+@media (min-width: 48em) {
+  .card.position { grid-template-columns: minmax(0, 1fr) minmax(0, 4fr) auto; align-items: center; gap: var(--s-4) var(--s-24); padding: var(--s-8) var(--s-24); }
+  .card.position .kv { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-8) var(--s-24); }
+  .card.position .kv > div { flex-direction: column; align-items: flex-start; border-bottom: 0; padding-bottom: 0; gap: 0; }
+  .card.position .kv dd { text-align: left; }
+  .card.position details { grid-column: 1 / -1; }
+  .card.position .withdraw { grid-column: 3; grid-row: 1; }
+}

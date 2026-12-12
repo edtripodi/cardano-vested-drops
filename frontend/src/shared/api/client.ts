@@ -1,5 +1,5 @@
 import type { ZodType } from 'zod'
-import { allocationSchema, campaignSchema, campaignsSchema, claimPlanSchema, deploymentSchema, errorSchema, healthSchema, summarySchema } from './schemas'
+import { allocationSchema, campaignSchema, campaignsSchema, claimPlanSchema, deploymentSchema, errorSchema, healthSchema, positionsSchema, summarySchema } from './schemas'
 
 export class ApiError extends Error {
   constructor(
@@ -71,6 +71,9 @@ export function createApi({ baseUrl, fetch: fetchFn = (...args) => globalThis.fe
     deployment: () => get('/deployment', deploymentSchema),
     /** Hands the relayer the leaves of a campaign that is already on the chain; it checks them against the chain. */
     register: (file: unknown) => request('/campaigns', summarySchema, { json: file }),
+    /** One page of the vesting positions of a payment-key hash, most urgent recovery first; the chain's word, nothing computed from the clock. */
+    positions: (beneficiary: string, { limit, offset }: Pick<ListQuery, 'limit' | 'offset'> = {}) =>
+      get(`/positions/${seg(beneficiary)}${listQueryString({ limit, offset })}`, positionsSchema),
     claimPlan: (policyId: string, beneficiaries: readonly string[]) =>
       get(
         `/campaigns/${seg(policyId)}/claim-plan?${beneficiaries.map((b) => `beneficiary=${seg(b)}`).join('&')}`,

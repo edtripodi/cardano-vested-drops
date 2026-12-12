@@ -62,6 +62,69 @@ describe("routes", () => {
   });
 });
 
+describe("positions", () => {
+  const owner = file.leaves[0]!.beneficiary;
+
+  it("answers JSON with the shape of its fixture, for a beneficiary that claimed", async () => {
+    await sim.claim([owner]);
+    const { status, type, body } = await get(`/v1/positions/${owner.hash}`);
+    expect(status).toBe(200);
+    expect(type).toContain("application/json");
+    expect(body.positions).toHaveLength(1);
+    expect(shapeErrors(body, fixture("positions"))).toEqual([]);
+  });
+
+  it("answers an empty list to a hash with no position", async () => {
+    expect((await get(`/v1/positions/${"cd".repeat(28)}`)).body).toEqual({ positions: [], total: 0, limit: 50, offset: 0, truncated: false });
+  });
+
+  it.each([
+    ["a short hash", `/v1/positions/${"ab".repeat(27)}`],
+    ["a long hash", `/v1/positions/${"ab".repeat(29)}`],
+    ["uppercase", `/v1/positions/${"AB".repeat(28)}`],
+    ["not hex", `/v1/positions/${"zz".repeat(28)}`],
+    ["a credential instead of a hash", `/v1/positions/key:${"ab".repeat(28)}`],
+  ])("refuses %s as BAD_REQUEST without reading the chain", async (_what, path) => {
+    const response = await get(path);
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("BAD_REQUEST");
+    expect(sim.utxosAsked).toEqual([]);
+  });
+
+  it("pages with limit and offset and echoes them", async () => {
+    await sim.claim([owner]);
+    const { status, body } = await get(`/v1/positions/${owner.hash}?limit=1&offset=1`);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ positions: [], total: 1, limit: 1, offset: 1 });
+  });
+
+  it.each([
+    ["a limit of 0", "limit=0"],
+    ["a limit over 50", "limit=51"],
+    ["an offset over 1000", "offset=1001"],
+    ["a negative offset", "offset=-1"],
+    ["a limit that is not a number", "limit=ten"],
+    ["a repeated limit", "limit=1&limit=2"],
+  ])("refuses %s as BAD_REQUEST without reading the chain", async (_what, query) => {
+    const response = await get(`/v1/positions/${owner.hash}?${query}`);
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("BAD_REQUEST");
+    expect(sim.utxosAsked).toEqual([]);
+  });
+
+  it("has no route without a hash, nor under one", async () => {
+    expect((await get("/v1/positions")).status).toBe(404);
+    expect((await get(`/v1/positions/${"ab".repeat(28)}/more`)).status).toBe(404);
+  });
+
+  it("answers a provider failure as the other routes do", async () => {
+    sim.failing = true;
+    const { status, body } = await get(`/v1/positions/${owner.hash}`);
+    expect(status).toBe(502);
+    expect(body.error.code).toBe("UPSTREAM_UNAVAILABLE");
+  });
+});
+
 describe("errors", () => {
   it("answers an unknown campaign like the fixture", async () => {
     const { status, body } = await get(`/v1/campaigns/${"00".repeat(28)}`);

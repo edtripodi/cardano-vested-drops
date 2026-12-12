@@ -38,6 +38,17 @@ beforeEach(() => {
 })
 
 describe('campaign list', () => {
+  it('marks a campaign with every allocation claimed as fully claimed, and one still open as open', async () => {
+    const [first, second] = fixtures.campaigns
+    const api = fakeApi({
+      campaigns: vi.fn(async (query?: ListQuery) => pageOf([{ ...first!, leavesClaimed: first!.leavesTotal }, { ...second!, status: 'open' as const, leavesClaimed: 0 }], query)),
+    })
+    const { main } = setup({ api })
+    const cards = await main().findAllByRole('link', { name: /campaign|drop/i })
+    expect(cards[0]).toHaveTextContent('Fully claimed')
+    expect(cards[1]).toHaveTextContent('Open')
+  })
+
   it('announces loading, then shows a card per campaign', async () => {
     const { main } = setup()
     expect(main().getByRole('status')).toHaveTextContent(/loading campaigns/i)
@@ -181,6 +192,14 @@ describe('campaign list', () => {
 describe('campaign detail', () => {
   const route = `/c/${POLICY}`
 
+  it('says a campaign with every allocation claimed is fully claimed, not open', async () => {
+    const api = fakeApi({ campaign: vi.fn(async () => ({ ...fixtures.campaign, leavesClaimed: fixtures.campaign.leavesTotal })) })
+    const { main } = setup({ api, route })
+    await main().findByRole('heading', { level: 1, name: /VDROP/ })
+    expect(main().getByText('Fully claimed')).toBeInTheDocument()
+    expect(main().queryByText('Open')).toBeNull()
+  })
+
   it('shows the campaign, its progress and its terms', async () => {
     const { main } = setup({ route })
     expect(main().getByRole('status')).toHaveTextContent(/loading/i)
@@ -190,9 +209,9 @@ describe('campaign detail', () => {
     const details = within(main().getByRole('group', { name: /details/i }))
     expect(details.getByText('4,700 VDROP')).toBeInTheDocument()
     expect(details.getByText('20 Dec 2026, 16:58 UTC')).toBeInTheDocument()
-    expect(details.getByText(/linear, 1 day from claim/i)).toBeInTheDocument()
+    expect(details.getByText(/^linear, 1 day$/i)).toBeInTheDocument()
     expect(details.getByText('1 day', { selector: 'dd' })).toBeInTheDocument()
-    expect(details.getByText('0.5 ADA')).toBeInTheDocument()
+    expect(details.getByText('1.2 ADA')).toBeInTheDocument()
     expect(details.getByText(/cardano preprod/i)).toBeInTheDocument()
     expect(main().getByRole('link', { name: 'Campaigns' })).toHaveAttribute('href', '/')
   })
@@ -249,6 +268,12 @@ describe('your allocation', () => {
     expect(api.allocation).not.toHaveBeenCalled()
   })
 
+  it('without a wallet it links to the page that says where to get one', async () => {
+    const { main } = setup({ route, wallets: [] })
+    const link = await within(await panel(main)).findByRole('link', { name: /get a wallet/i })
+    expect(link).toHaveAttribute('href', '/wallets')
+  })
+
   it('disconnected: offers the wallets and confirms before connecting', async () => {
     const { main, user, adapter } = setup({ route })
     const aside = within(await panel(main))
@@ -273,7 +298,7 @@ describe('your allocation', () => {
     expect(await aside.findByText('1,200 VDROP')).toBeInTheDocument()
     expect(api.allocation).toHaveBeenCalledWith(POLICY, BENEFICIARY)
     expect(aside.getByRole('link', { name: /review claim/i })).toHaveAttribute('href', `/c/${POLICY}/claim`)
-    expect(aside.getByText(/vests linearly for 1 day after you claim/i)).toBeInTheDocument()
+    expect(aside.getByText(/linear over 1 day, starts within 10 min/i)).toBeInTheDocument()
   })
 
   it('connected, not part of the campaign', async () => {
@@ -290,6 +315,7 @@ describe('your allocation', () => {
     const aside = within(await panel(main))
     expect(await aside.findByText(/already claimed/i)).toBeInTheDocument()
     expect(aside.queryByRole('link', { name: /review claim/i })).toBeNull()
+    expect(aside.getByRole('link', { name: /my positions/i })).toHaveAttribute('href', '/me')
   })
 
   it('the relayer out of sync: retry offered, no claim link', async () => {
