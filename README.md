@@ -141,7 +141,7 @@ Design reference only, no code taken: [`colll78/airdrop-linked-list`](https://gi
 
 ## Team
 
-**Kensho** (solo).
+**Kensho**.
 
 ## License
 
