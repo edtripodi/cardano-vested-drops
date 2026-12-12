@@ -16,7 +16,8 @@ import '../../src/styles.css'
 
 const network = (window as unknown as { __E2E_NETWORK__: NetworkInput }).__E2E_NETWORK__
 const api = createApi({ baseUrl: '/v1' })
-const claimEngine = createMeshClaimEngine({ api, chainUrl: '/chain', wallet: currentWallet, network })
+// The devnet's ledger (k = 100, f = 1) converts slots to time only 300 slots past its tip; preprod's reaches 129 600.
+const claimEngine = createMeshClaimEngine({ api, chainUrl: '/chain', wallet: currentWallet, network, aheadSlots: 240 })
 const sponsorEngine = createMeshSponsorEngine({ api, chainUrl: '/chain', wallet: currentWallet, network })
 
 createRoot(document.getElementById('root')!).render(

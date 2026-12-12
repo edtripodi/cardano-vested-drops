@@ -189,7 +189,9 @@ const axeSource = createRequire(import.meta.url).resolve('axe-core')
     await dialog.getByRole('button', { name: /^claim 1,200 drop$/i }).waitFor()
     await checkA11y(page, 'claim dialog')
     await dialog.getByRole('button', { name: /^claim 1,200 drop$/i }).click()
-    await dialog.getByText(/claim confirmed/i).waitFor({ timeout: 180_000 })
+    await dialog.getByText(/claim confirmed/i).waitFor({ timeout: 180_000 }).catch(async (error: unknown) => {
+      throw new Error(`the claim did not confirm; the dialog says:\n${await dialog.innerText().catch(() => '(no dialog)')}\n${String(error)}`)
+    })
 
     // The chain, not the page, is the proof: the position is at the vesting address with the amount of the leaf.
     const detail = (await (await fetch(`${relayerUrl}/v1/campaigns/${result.policyId}`)).json()) as { vestingAddress: string }

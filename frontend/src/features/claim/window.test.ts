@@ -15,6 +15,11 @@ describe('claimWindow', () => {
     expect(w.untilSlot - 1000).toBeGreaterThanOrEqual(9 * 60)
   })
 
+  it('takes a shorter reach when the network needs it, as a devnet whose clock cannot see far ahead', () => {
+    const w = claimWindow({ tipSlot: 1000, maxRangeWidthMs: 600_000, claimDeadlineMs: 9_999_999_999, msOfSlot, aheadSlots: 240 })
+    expect(w).toEqual({ fromSlot: 970, untilSlot: 1240 })
+  })
+
   it('never exceeds the width the campaign allows', () => {
     const w = claimWindow({ tipSlot: 1000, maxRangeWidthMs: 100_000, claimDeadlineMs: 9_999_999_999, msOfSlot })
     expect((w.untilSlot - w.fromSlot) * 1000).toBeLessThanOrEqual(100_000)

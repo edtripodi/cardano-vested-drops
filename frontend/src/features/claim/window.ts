@@ -14,6 +14,8 @@ export type WindowInput = {
   tipSlot: number
   maxRangeWidthMs: number
   claimDeadlineMs: number
+  /** How far ahead of the tip it may reach. A network whose ledger cannot convert a slot that far into time needs less. */
+  aheadSlots?: number
   /** Start time, in POSIX ms, of a slot on the network. */
   msOfSlot: (slot: number) => number
 }
@@ -22,8 +24,8 @@ export type WindowInput = {
  * The validity range of the claim: as short as the campaign needs, never wider than it allows
  * (`max_range_width`) and closing before `claim_deadline`.
  */
-export function claimWindow({ tipSlot, maxRangeWidthMs, claimDeadlineMs, msOfSlot }: WindowInput) {
-  const ahead = Math.min(AHEAD_SLOTS, Math.floor(maxRangeWidthMs / 1000) - LEAD_SLOTS)
+export function claimWindow({ tipSlot, maxRangeWidthMs, claimDeadlineMs, msOfSlot, aheadSlots = AHEAD_SLOTS }: WindowInput) {
+  const ahead = Math.min(aheadSlots, Math.floor(maxRangeWidthMs / 1000) - LEAD_SLOTS)
   if (ahead < 1) throw new ClaimError('invalid-plan')
   const window = { fromSlot: tipSlot - LEAD_SLOTS, untilSlot: tipSlot + ahead }
   if (msOfSlot(window.untilSlot) >= claimDeadlineMs) throw new ClaimError('too-late')

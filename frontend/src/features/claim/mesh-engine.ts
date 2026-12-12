@@ -19,6 +19,8 @@ export type MeshEngineOptions = {
   wallet: () => BrowserWallet | null
   /** The chain's slot clock. The app is preprod; a test runs on a devnet with its own genesis. */
   network?: NetworkInput
+  /** How far ahead of the tip a claim's validity range may reach; the default suits preprod. */
+  aheadSlots?: number
 }
 
 /**
@@ -26,7 +28,7 @@ export type MeshEngineOptions = {
  * wallet, and wait until the chain shows the transaction. Mesh and the contract bindings are
  * loaded here, on the first claim, not with the page.
  */
-export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet, network = 'preprod' }: MeshEngineOptions): ClaimEngine {
+export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet, network = 'preprod', aheadSlots }: MeshEngineOptions): ClaimEngine {
   return {
     async run(request, onStage) {
       try {
@@ -58,6 +60,7 @@ export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet, networ
           maxRangeWidthMs: verified.datum.maxRangeWidthMs,
           claimDeadlineMs: verified.datum.claimDeadlineMs,
           msOfSlot: (slot) => mesh.timeAt(network, slot),
+          aheadSlots,
         })
         const built = await contract.claim({ ...verified, window: slots })
 
