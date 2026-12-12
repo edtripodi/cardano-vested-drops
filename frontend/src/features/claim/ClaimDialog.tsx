@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Campaign } from '../../shared/api/schemas'
+import { claimFeeShown } from '../../shared/fees'
 import { formatAda, formatAssets, type AssetAmount } from '../../shared/format'
 import { CopyValue } from '../../shared/ui/CopyValue'
 import { Icon } from '../../shared/ui/Icon'
@@ -35,12 +36,12 @@ function Review({ campaign, claim }: { campaign: Campaign; claim: NonNullable<Cl
           <p className="muted">You receive</p>
           <p className="amount">{formatAssets(claim.bundle)}</p>
         </div>
-        <p className="muted">Vests linearly for {claim.vesting} from claim</p>
+        <p className="muted">Linear over {claim.vesting}, starts within 10 min</p>
       </div>
       <dl className="fees">
         <div className="fee">
           <dt>Protocol fee</dt>
-          <dd>{formatAda(campaign.settings.claimFee)}</dd>
+          <dd>{formatAda(claimFeeShown(campaign.settings.claimFee))}</dd>
         </div>
         <div className="fee">
           <dt>Network fee</dt>

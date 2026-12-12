@@ -209,9 +209,9 @@ describe('campaign detail', () => {
     const details = within(main().getByRole('group', { name: /details/i }))
     expect(details.getByText('4,700 VDROP')).toBeInTheDocument()
     expect(details.getByText('20 Dec 2026, 16:58 UTC')).toBeInTheDocument()
-    expect(details.getByText(/linear, 1 day from claim/i)).toBeInTheDocument()
+    expect(details.getByText(/^linear, 1 day$/i)).toBeInTheDocument()
     expect(details.getByText('1 day', { selector: 'dd' })).toBeInTheDocument()
-    expect(details.getByText('0.5 ADA')).toBeInTheDocument()
+    expect(details.getByText('1.2 ADA')).toBeInTheDocument()
     expect(details.getByText(/cardano preprod/i)).toBeInTheDocument()
     expect(main().getByRole('link', { name: 'Campaigns' })).toHaveAttribute('href', '/')
   })
@@ -298,7 +298,7 @@ describe('your allocation', () => {
     expect(await aside.findByText('1,200 VDROP')).toBeInTheDocument()
     expect(api.allocation).toHaveBeenCalledWith(POLICY, BENEFICIARY)
     expect(aside.getByRole('link', { name: /review claim/i })).toHaveAttribute('href', `/c/${POLICY}/claim`)
-    expect(aside.getByText(/vests linearly for 1 day after you claim/i)).toBeInTheDocument()
+    expect(aside.getByText(/linear over 1 day, starts within 10 min/i)).toBeInTheDocument()
   })
 
   it('connected, not part of the campaign', async () => {

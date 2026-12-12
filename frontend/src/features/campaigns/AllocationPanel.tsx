@@ -105,7 +105,7 @@ export function AllocationBody({ view }: { view: AllocationView }) {
         <>
           <p className="mono muted" title={view.address}>{shorten(view.address, 14, 8)}</p>
           <p className="amount">{formatAssets(view.bundle)}</p>
-          <p className="muted">Vests linearly for {view.vesting} after you claim.</p>
+          <p className="muted">Linear over {view.vesting}, starts within 10 min of your claim.</p>
           <Link className="btn block" to={view.claimPath}>
             Review claim
           </Link>
