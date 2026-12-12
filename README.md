@@ -1,6 +1,6 @@
 # cardano-vested-drops
 
-Distribute a token budget to thousands of beneficiaries with a single on-chain commitment. Each beneficiary claims their own allocation into a linear vesting position of [ContractsLibrary](https://github.com/input-output-hk/contracts-library), and the sponsor pays no up-front cost per recipient.
+Distribute a token budget to thousands of beneficiaries with a single on-chain commitment. Each allocation is claimed into a linear vesting position of [ContractsLibrary](https://github.com/input-output-hk/contracts-library) owned by its beneficiary, with no UTxO or transaction per recipient up front. The sponsor funds the ada reserve of every allocation (2 ada each in the demo) when the campaign is created.
 
 Built for the Cardano DevX Hackathon 2026 on a project generated with [`cardano-init`](https://github.com/input-output-hk/cardano-init). Runs on **preprod only**.
 
@@ -30,7 +30,7 @@ Recorded in [`off-chain/deployment/preprod.json`](off-chain/deployment/preprod.j
 |---|---|
 | Settings (ContractsLibrary) policy ID | `2a8520c91f4b12cd7338c79404afde150bcdfabb6b8703d9fd7abbaa` |
 | Settings address | `addr_test1wq4g2gxfra939ntn8rregp90mc2shn06hd4cwq7el4ath2swf48vx` |
-| Fees | 2 ada per campaign, 0.5 ada per claim (ceilings 10 and 2 ada) |
+| Fees | 2 ada per campaign, 0.5 ada per claimed leaf (ceilings 10 and 2 ada). The claim fee output must also hold the ledger minimum for its address and datum, so a claim of one or two leaves pays 1.2 ada |
 | Demo campaign policy ID (= `campaign` script hash) | `4bc0771cbe3bd41155a274610acdced5dbfd8cf4ec9b3d00264e7c57` |
 | Demo campaign address | `addr_test1wp9uqacuhcaagy245f6xzzkdem2ahlvv7nkfk0gqye88c4cwk48xl` |
 | Vesting address (ContractsLibrary `linear_vesting`) | `addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq` |
@@ -45,8 +45,6 @@ Transactions of the demo run:
 | `VDROP` mint | `87f2a636cdd24ff8549f79ed52b366029cc0515346dcfac6c484574d180040fa` |
 | Campaign creation (2 leaves, 30-day claim window) | `8770aa4a92516f75c1fec8227fcaa2a2d230d131e7356ea10cfe41586dbe4967` |
 | Reference script for the campaign | `1dedcb09565efe4ce156a26057f91da19778d3188950b4bf8bca578eb970d1f3` |
-| Batched claim of 3 leaves (2,204 bytes), run on an earlier demo campaign of the same script | the three resulting positions sit at the vesting address above |
-
 The campaign script hash depends on its seed UTxO, so each campaign has its own address and its own reference script. The demo campaign's claim deadline is 2027-01-10 22:57 UTC.
 
 ## Measured budget
@@ -60,7 +58,7 @@ Devnet (Yaci), tree of 1,000 leaves, `coinsPerUtxoByte` 4,310. Limits per transa
 | 8 | 14,627 B (89 %) | 6,859 B (42 %) | 31 % | 15 % |
 | 12 | does not fit | 9,564 B (58 %) | 47 % | 22 % |
 
-`max_claims_ceiling` is 12, which keeps at least 30 % margin. Minimum-ada figures were measured against the devnet ledger and have not yet been re-measured with preprod's parameters.
+`max_claims_ceiling` is 12, which keeps at least 30 % margin. Minimum-ada figures were measured against the devnet ledger. On preprod they are confirmed only by valid transactions with one asset per allocation; allocations of several assets have not been run there.
 
 ## Run it
 
@@ -110,7 +108,7 @@ Nothing has to be deployed to try it, and Aiken is not needed: the compiled blue
 
 The browser reads the chain through the relayer, so the provider's key never reaches it, and the relayer forwards only the few routes the app needs, rebuilt from validated values ([`spec/api.md`](spec/api.md)). Koios cannot be read from a browser directly (its answers carry no CORS header), which is why its routes go through the relayer too. With no key at all, `PROVIDER=koios just frontend` is the way to try the app.
 
-What was run: the demo and the runs below used Demeter. Koios was run read-only against preprod, without a token: the relayer's sync of the demo campaign gives the same state as with Demeter, a dry run of the deployment script builds the same transaction, and Mesh's Koios provider reading through the relayer's proxy returns the same UTxOs, protocol parameters and transaction outputs as reading Koios directly. A claim signed with a wallet through the Koios path has not been run; submitting a transaction through Koios has not either (the wallet submits). Blockfrost was run only against a local stand-in server, not against its real API.
+What was run: the demo and the runs below used Demeter. Koios was run read-only against preprod, without a token: the relayer's sync of the demo campaign gives the same state as with Demeter, a dry run of the deployment script builds the same transaction, and Mesh's Koios provider reading through the relayer's proxy returns the same UTxOs, protocol parameters and transaction outputs as reading Koios directly. A claim and a withdrawal signed with a real wallet through the Koios path were run on preprod on 2026-12-11 (see [Tried on preprod](#tried-on-preprod)); submitting a transaction through Koios was not (the wallet submits). Blockfrost was run only against a local stand-in server, not against its real API.
 
 ### Repeat the deployment
 
@@ -148,6 +146,7 @@ Three limits:
 on-chain/    Aiken: `campaign` multivalidator (mint Create/Close, spend Claim/Sweep)
 off-chain/   MeshJS: campaign bindings, MPF tree helpers, deployment script, tests
 relayer/     Hono service: campaign state from the chain, claim plans, read-only chain proxy
+frontend/    Vite + React claim app
 devnet/      Yaci DevKit
 blueprint/   CIP-57 blueprint (committed; `just build` rewrites it, `just check-blueprint` checks it)
 spec/        Protocol specification
@@ -156,6 +155,12 @@ spec/        Protocol specification
 ## Security
 
 The validator went through three internal reviews, and every defence has a negative test (about 100 unit checks plus end-to-end rejection cases on a real devnet). The tests were checked against single-defence mutations: none survived, except for the nine tests added in the last review (datum hash, missing datum, stake credential, a second output at the campaign address, a creation without an upper bound, a negative fee in Settings), which were not run through that check. Findings, fixes and the assumptions left documented are in [`spec/vested-drops.md`](spec/vested-drops.md) §7. Not covered: withdrawing from vesting positions whose beneficiary is a script, and trees with a single leaf or none.
+
+## Not in this version
+
+- **No sweep in the app or in the deployment script.** After the deadline the authority sweeps with `CampaignContract.sweep` of the off-chain package.
+- **No sponsor screen for real campaigns.** The app creates test campaigns only (one allocation, for the connected wallet). Campaigns with several allocations are made with `deploy campaign --leaf=...`, and the relayer accepts up to 20 allocations per uploaded campaign.
+- **One key holds the preprod treasury and the Settings authority.** Roadmap: multisig. The library's Settings takes a script credential; the off-chain builder here takes a key only.
 
 ## Risks
 
@@ -172,7 +177,7 @@ The validator went through three internal reviews, and every defence has a negat
 
 ## Status
 
-Done: spec, validator and tests, MeshJS bindings, end-to-end tests on devnet, preprod deployment with a demo campaign and a batched claim, and the relayer (below).
+Done: spec, validator and tests, MeshJS bindings, end-to-end tests on devnet, preprod deployment with a demo campaign, and the relayer (below).
 
 Done: the claim frontend (`frontend/`, run with `just frontend`): wallet connection, campaign screens and the claim itself, which verifies the relayer's plan before signing. A claim was signed with a real wallet on preprod, and the browser E2E covers it on devnet.
 
@@ -194,11 +199,13 @@ On 2026-12-10 the test-campaign flow was run on preprod with a Lace wallet: firs
 | Create the campaign | `7513c8ca25acb87e4067e57e60a9dfae002f26ee1685c755f26dd23fbbbdbab8` | 0.577674 ADA | 9.58 ADA |
 | Claim | `c9d498ea4b45bac32f210d0703ab1009125bf40891f409634b96270a3f3410b3` | 0.598649 ADA | 1.80 ADA |
 
-- The whole flow cost 11.547 ADA (a devnet run measured 11.545), of which 7 ADA stay locked (5 in the campaign, 2 in the vesting position) and 4.55 ADA are fees that do not come back. The form tells the user to have about 14 ADA. The wallet went from 4989.378564 to 4977.831724 test ADA.
+- The whole flow cost 11.547 ADA (a devnet run measured 11.545), of which 7 ADA stay locked (5 in the campaign, 2 in the vesting position) and 4.55 ADA are fees that do not come back (1.35 network fees, the 2 ADA creation fee and the 1.2 ADA claim fee output, which holds the ledger minimum rather than 0.5). The form tells the user to have about 14 ADA. The wallet went from 4989.378564 to 4977.831724 test ADA.
 - The claim created a vesting position of 500 test tokens whose datum names the claiming wallet as beneficiary, and the relayer then served the campaign as `open` with 1 of 1 allocations claimed. A campaign made this way is reachable by its ID and is not in the list.
 - The second run, from the modal, made a campaign of 250 test tokens (`b4efee75a9ba8c80f2f8709d631946f1ff8297b8a1c03d73a124b3e0`) and claimed it in `02c486eed25b759dd79ac484dc70628ce16085d32d53cd5f714cd979880d0131` (valid, 0.598473 ADA network fee, 8991 bytes), which left a vesting position of 250 test tokens. The wallet went from 4977.831724 to 4966.285280 test ADA, 11.546 ADA for the three transactions, the same as the first run.
 
 On 2026-12-11 the same wallet claimed its leaf of the current demo campaign (1,200 VDROP, 1 of 2 allocations) with the app reading the chain through Koios, and then withdrew the unlocked part of that position: the wallet received 1,000 VDROP, 200 stayed in the vesting position, and the protocol took no fee on the withdrawal. Two of three claim attempts before that failed with `SUBMIT_FAILED`: Lace had listed an output that an earlier, unconfirmed transaction of its own had already spent. Restoring the wallet from its seed phrase fixed it (see Risks).
+
+On 2026-12-12 a test campaign was created and claimed with the same wallet to check the current claim window: transaction `5144e66032659147c78af2e7952293e64258694f44ca8ed674d78bdc1dac6ec9` has a validity range of exactly ten minutes (600 slots), and the vesting position it created starts at the end of that range.
 
 Done: the chain provider is a choice (`PROVIDER`: Demeter, Blockfrost or Koios), and the demo campaign ships with the repository so a fresh clone lists it. See [Reproduce it on preprod](#reproduce-it-on-preprod).
 
@@ -235,6 +242,11 @@ Known limits: preprod only; the state is rebuilt from the chain at each start; t
 | [Yaci DevKit](https://devkit.yaci.xyz) | Local devnet | see project |
 | [axe-core](https://github.com/dequelabs/axe-core) 4.14.1 | Accessibility checks of the frontend, development only | MPL-2.0 |
 | [Hono](https://hono.dev) 5.0.1, `@hono/node-server` 2.1.11 | Relayer HTTP server | MIT |
+| [React](https://react.dev) 19.3.1, React DOM, [React Router](https://reactrouter.com) 8.5.4, [TanStack Query](https://tanstack.com/query) 5.108.7, [Zod](https://zod.dev) 4.6.7 | Claim app | MIT |
+| [dotenv](https://github.com/motdotla/dotenv) 16.6.1 | Loads `.env` in the off-chain scripts | BSD-2-Clause |
+| [Vite](https://vite.dev) 8.4.2 (with `@vitejs/plugin-react`, `vite-plugin-node-polyfills`), [Tailwind CSS](https://tailwindcss.com) 4.3.5 | Frontend build | MIT |
+| [Vitest](https://vitest.dev) 5.1.2, Testing Library, jsdom 31.1.0, [tsx](https://tsx.is) 4.23.15 | Tests and scripts, development only | MIT |
+| [TypeScript](https://www.typescriptlang.org) 5.9.3, `playwright-core` 1.65.2 | Language and browser end-to-end tests, development only | Apache-2.0 |
 | [Demeter](https://demeter.run), [Blockfrost](https://blockfrost.io), [Koios](https://koios.rest) | Preprod chain providers, chosen with `PROVIDER` | services |
 
 Design reference only, no code taken: [`colll78/airdrop-linked-list`](https://github.com/colll78/airdrop-linked-list), a linked-list approach to tracking claimed airdrops, which this project replaces with a tree update.
