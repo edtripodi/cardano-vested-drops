@@ -38,6 +38,17 @@ beforeEach(() => {
 })
 
 describe('campaign list', () => {
+  it('marks a campaign with every allocation claimed as fully claimed, and one still open as open', async () => {
+    const [first, second] = fixtures.campaigns
+    const api = fakeApi({
+      campaigns: vi.fn(async (query?: ListQuery) => pageOf([{ ...first!, leavesClaimed: first!.leavesTotal }, { ...second!, status: 'open' as const, leavesClaimed: 0 }], query)),
+    })
+    const { main } = setup({ api })
+    const cards = await main().findAllByRole('link', { name: /campaign|drop/i })
+    expect(cards[0]).toHaveTextContent('Fully claimed')
+    expect(cards[1]).toHaveTextContent('Open')
+  })
+
   it('announces loading, then shows a card per campaign', async () => {
     const { main } = setup()
     expect(main().getByRole('status')).toHaveTextContent(/loading campaigns/i)
@@ -181,6 +192,14 @@ describe('campaign list', () => {
 describe('campaign detail', () => {
   const route = `/c/${POLICY}`
 
+  it('says a campaign with every allocation claimed is fully claimed, not open', async () => {
+    const api = fakeApi({ campaign: vi.fn(async () => ({ ...fixtures.campaign, leavesClaimed: fixtures.campaign.leavesTotal })) })
+    const { main } = setup({ api, route })
+    await main().findByRole('heading', { level: 1, name: /VDROP/ })
+    expect(main().getByText('Fully claimed')).toBeInTheDocument()
+    expect(main().queryByText('Open')).toBeNull()
+  })
+
   it('shows the campaign, its progress and its terms', async () => {
     const { main } = setup({ route })
     expect(main().getByRole('status')).toHaveTextContent(/loading/i)
@@ -247,6 +266,12 @@ describe('your allocation', () => {
     const { api, main } = setup({ route, wallets: [] })
     expect(await within(await panel(main)).findByText(/no cardano wallet was found/i)).toBeInTheDocument()
     expect(api.allocation).not.toHaveBeenCalled()
+  })
+
+  it('without a wallet it links to the page that says where to get one', async () => {
+    const { main } = setup({ route, wallets: [] })
+    const link = await within(await panel(main)).findByRole('link', { name: /get a wallet/i })
+    expect(link).toHaveAttribute('href', '/wallets')
   })
 
   it('disconnected: offers the wallets and confirms before connecting', async () => {

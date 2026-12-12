@@ -19,7 +19,14 @@ export type AllocationView =
 export function AllocationBody({ view }: { view: AllocationView }) {
   switch (view.kind) {
     case 'no-wallet':
-      return <p className="muted">No Cardano wallet was found in this browser. Install a CIP-30 wallet such as Lace or Eternl, then reload.</p>
+      return (
+        <>
+          <p className="muted">No Cardano wallet was found in this browser. Install a CIP-30 wallet such as Lace or Eternl, then reload.</p>
+          <Link className="btn secondary block" to="/wallets">
+            Get a wallet
+          </Link>
+        </>
+      )
     case 'connect':
       return (
         <>

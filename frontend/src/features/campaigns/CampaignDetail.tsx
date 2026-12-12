@@ -39,7 +39,7 @@ export function CampaignDetail({ campaign, nowMs, aside }: { campaign: Campaign;
       </nav>
       <div className="card-head">
         <h1>{campaignTitle(assets)}</h1>
-        <StatusBadge status={campaign.status} />
+        <StatusBadge status={campaign.status} fullyClaimed={campaign.leavesClaimed >= campaign.leavesTotal} />
       </div>
       {campaign.status === 'out-of-sync' && (
         <Notice tone="bad" title="Temporarily unavailable" live="status">
