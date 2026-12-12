@@ -96,7 +96,7 @@ Nothing has to be deployed to try it, and Aiken is not needed: the compiled blue
 
 1. Copy `relayer/.env.example` to `relayer/.env` and put one provider key in it (next section).
 2. Run `just frontend`. It starts the relayer on `127.0.0.1:8787` and the app on <http://localhost:5173>.
-3. Connect a preprod wallet. Creating and claiming a test campaign takes about 14 test ada from the [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet/); 7 of them stay locked and 4.55 are fees (see [Tried on preprod](#tried-on-preprod)).
+3. Connect a preprod wallet. The demo campaign has no allocation left for a new wallet, so press **Try it with your wallet** on the first page to make a campaign of your own and claim it. Creating and claiming a test campaign takes about 14 test ada from the [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet/); 7 of them stay locked and 4.55 are fees (see [Tried on preprod](#tried-on-preprod)).
 
 ### Chain provider
 
@@ -155,7 +155,7 @@ spec/        Protocol specification
 
 ## Security
 
-The validator went through two internal reviews, and every defence has a negative test (about 90 unit checks plus end-to-end rejection cases on a real devnet). The tests were checked against single-defence mutations: none survived. Findings, fixes and the assumptions left documented are in [`spec/vested-drops.md`](spec/vested-drops.md) §7. Not covered: withdrawing from vesting positions whose beneficiary is a script, and trees with a single leaf or none.
+The validator went through three internal reviews, and every defence has a negative test (about 100 unit checks plus end-to-end rejection cases on a real devnet). The tests were checked against single-defence mutations: none survived, except for the nine tests added in the last review (datum hash, missing datum, stake credential, a second output at the campaign address, a creation without an upper bound, a negative fee in Settings), which were not run through that check. Findings, fixes and the assumptions left documented are in [`spec/vested-drops.md`](spec/vested-drops.md) §7. Not covered: withdrawing from vesting positions whose beneficiary is a script, and trees with a single leaf or none.
 
 ## Risks
 
@@ -165,6 +165,9 @@ The validator went through two internal reviews, and every defence has a negativ
 - A claim cannot be reverted and a created vesting position cannot be revoked.
 - Whatever is not claimed before the deadline is swept back to the sponsor.
 - Fees are not refunded.
+- Lace can lose sync after a transaction that never confirms: it keeps offering an output that was already spent and the node refuses the claim (the app says the wallet is out of sync; other wallets were not tried). Waiting for the pending transaction may be enough; in our run it was not, and restoring the wallet from its seed phrase cleared it.
+- A claim's validity range lasts up to ten minutes (the campaign's `max_range_width`), and the vesting starts at its end, so a claim starts to unlock up to nine and a half minutes after it is signed.
+- The relayer is a convenience, not an authority: the app only builds claims and campaigns for the deployment listed above and checks the plan against the chain before signing. It still reads whole addresses from the provider, so a flood of unrelated outputs sent to the vesting address or to a campaign's address can slow or break its listings until those are cleared; the campaign registry holds at most 200 uploaded campaigns, and the fee in a plan is not compared with the Settings datum (the validator accepts a higher fee than the minimum).
 - Claims serialise on one campaign UTxO; proofs go stale when another claim changes the tree. Anyone can claim by hand with a current proof.
 
 ## Status
@@ -175,7 +178,7 @@ Done: the claim frontend (`frontend/`, run with `just frontend`): wallet connect
 
 Done: a test-campaign flow for any preprod wallet, a modal (a drawer on narrow screens) opened from the campaign list at `/sponsor/new`: it mints a test token with the wallet's own key, creates a campaign with the wallet as sponsor and only recipient, and registers the leaves with the relayer, so anyone can try create-then-claim. The browser E2E covers it on devnet.
 
-Done: the **My positions** page (list, unlocked amount, withdraw, tested end to end on devnet) and the **Wallets** page (connect, disconnect, install links; also tested in a browser on devnet and with a real Lace). See [My positions and Wallets](#my-positions-and-wallets). A withdrawal signed with a real wallet on preprod has not been run.
+Done: the **My positions** page (list, unlocked amount, withdraw, tested end to end on devnet) and the **Wallets** page (connect, disconnect, install links; also tested in a browser on devnet and with a real Lace). See [My positions and Wallets](#my-positions-and-wallets). A partial withdrawal signed with a real Lace wallet on preprod was run on the demo campaign (see [Tried on preprod](#tried-on-preprod)).
 
 Done: an accessibility pass over every screen (axe in unit tests, a scan script and the browser E2E; see [Accessibility checks](#accessibility-checks)): link underlines in notices, unique names for the withdraw buttons, the account menu's `aria-controls`, and the campaign ID kept in a card link's name on narrow screens.
 
@@ -194,6 +197,8 @@ On 2026-12-10 the test-campaign flow was run on preprod with a Lace wallet: firs
 - The whole flow cost 11.547 ADA (a devnet run measured 11.545), of which 7 ADA stay locked (5 in the campaign, 2 in the vesting position) and 4.55 ADA are fees that do not come back. The form tells the user to have about 14 ADA. The wallet went from 4989.378564 to 4977.831724 test ADA.
 - The claim created a vesting position of 500 test tokens whose datum names the claiming wallet as beneficiary, and the relayer then served the campaign as `open` with 1 of 1 allocations claimed. A campaign made this way is reachable by its ID and is not in the list.
 - The second run, from the modal, made a campaign of 250 test tokens (`b4efee75a9ba8c80f2f8709d631946f1ff8297b8a1c03d73a124b3e0`) and claimed it in `02c486eed25b759dd79ac484dc70628ce16085d32d53cd5f714cd979880d0131` (valid, 0.598473 ADA network fee, 8991 bytes), which left a vesting position of 250 test tokens. The wallet went from 4977.831724 to 4966.285280 test ADA, 11.546 ADA for the three transactions, the same as the first run.
+
+On 2026-12-11 the same wallet claimed its leaf of the current demo campaign (1,200 VDROP, 1 of 2 allocations) with the app reading the chain through Koios, and then withdrew the unlocked part of that position: the wallet received 1,000 VDROP, 200 stayed in the vesting position, and the protocol took no fee on the withdrawal. Two of three claim attempts before that failed with `SUBMIT_FAILED`: Lace had listed an output that an earlier, unconfirmed transaction of its own had already spent. Restoring the wallet from its seed phrase fixed it (see Risks).
 
 Done: the chain provider is a choice (`PROVIDER`: Demeter, Blockfrost or Koios), and the demo campaign ships with the repository so a fresh clone lists it. See [Reproduce it on preprod](#reproduce-it-on-preprod).
 
