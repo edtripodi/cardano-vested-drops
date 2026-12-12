@@ -1,6 +1,7 @@
 import type { BrowserWallet, NetworkInput } from '@meshsdk/core'
 import type { Api } from '../../shared/api/client'
 import { chainProvider } from '../../shared/chain/provider'
+import { isKnownDeployment, PREPROD_DEPLOYMENT, type Deployment } from '../../shared/deployment'
 import { classify } from './classify'
 import { awaitOnChain } from './confirm'
 import type { ClaimEngine } from './engine'
@@ -21,6 +22,8 @@ export type MeshEngineOptions = {
   network?: NetworkInput
   /** How far ahead of the tip a claim's validity range may reach; the default suits preprod. */
   aheadSlots?: number
+  /** The scripts a plan may be for; the default is the preprod deployment. */
+  deployment?: Deployment
 }
 
 /**
@@ -28,12 +31,14 @@ export type MeshEngineOptions = {
  * wallet, and wait until the chain shows the transaction. Mesh and the contract bindings are
  * loaded here, on the first claim, not with the page.
  */
-export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet, network = 'preprod', aheadSlots }: MeshEngineOptions): ClaimEngine {
+export function createMeshClaimEngine({ api, chainUrl, wallet: getWallet, network = 'preprod', aheadSlots, deployment = PREPROD_DEPLOYMENT }: MeshEngineOptions): ClaimEngine {
   return {
     async run(request, onStage) {
       try {
         onStage('planning')
         const [plan, health] = await Promise.all([api.claimPlan(request.policyId, [request.beneficiary]), api.health()])
+
+        if (!isKnownDeployment(plan.deps, deployment)) throw new ClaimError('invalid-plan')
 
         onStage('building')
         const wallet = getWallet()

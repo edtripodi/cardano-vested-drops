@@ -8,6 +8,8 @@ const LEAD_SLOTS = 30
  * `max_range_width` is what bounds it (a campaign of ten minutes leaves about nine and a half to sign).
  */
 const AHEAD_SLOTS = 570
+/** Less than this before the claim deadline is not enough to sign and send. */
+const MIN_AHEAD_SLOTS = 60
 
 export type WindowInput = {
   /** The chain tip as the relayer reports it (not the browser clock, which may be off). */
@@ -25,9 +27,10 @@ export type WindowInput = {
  * (`max_range_width`) and closing before `claim_deadline`.
  */
 export function claimWindow({ tipSlot, maxRangeWidthMs, claimDeadlineMs, msOfSlot, aheadSlots = AHEAD_SLOTS }: WindowInput) {
-  const ahead = Math.min(aheadSlots, Math.floor(maxRangeWidthMs / 1000) - LEAD_SLOTS)
-  if (ahead < 1) throw new ClaimError('invalid-plan')
-  const window = { fromSlot: tipSlot - LEAD_SLOTS, untilSlot: tipSlot + ahead }
-  if (msOfSlot(window.untilSlot) >= claimDeadlineMs) throw new ClaimError('too-late')
-  return window
+  const reach = Math.floor(maxRangeWidthMs / 1000) - LEAD_SLOTS
+  if (reach < 1) throw new ClaimError('invalid-plan')
+  const untilDeadline = Math.floor((claimDeadlineMs - msOfSlot(tipSlot) - 1) / 1000)
+  const ahead = Math.min(aheadSlots, reach, untilDeadline)
+  if (ahead < Math.min(MIN_AHEAD_SLOTS, reach)) throw new ClaimError('too-late')
+  return { fromSlot: tipSlot - LEAD_SLOTS, untilSlot: tipSlot + ahead }
 }

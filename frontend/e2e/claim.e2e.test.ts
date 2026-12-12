@@ -27,6 +27,7 @@ const axeSource = createRequire(import.meta.url).resolve('axe-core')
   let wallet: MeshWallet
   let address: string
   let appUrl: string
+  let deployment: unknown
   let relayerUrl: string
   let result: { policyId: string; tokenPolicy: string; tokenName: string; network: unknown }
   let uploads: string
@@ -68,6 +69,7 @@ const axeSource = createRequire(import.meta.url).resolve('axe-core')
     })
     stops.push(relayer.stop)
     relayerUrl = `http://127.0.0.1:${relayer.match[1]}`
+    deployment = ((await (await fetch(`${relayerUrl}/v1/deployment`)).json()) as { deps: unknown }).deps
 
     // 3. The page: this app on that devnet, through the same-origin paths it uses.
     const vite: ViteDevServer = await createServer({
@@ -105,6 +107,7 @@ const axeSource = createRequire(import.meta.url).resolve('axe-core')
       if (pathname.startsWith('/v1') || pathname.startsWith('/chain')) requests.push(`${r.method()} ${pathname}`)
     })
     await page.addInitScript((network) => ((window as unknown as { __E2E_NETWORK__: unknown }).__E2E_NETWORK__ = network), result.network)
+    await page.addInitScript((deps) => ((window as unknown as { __E2E_DEPLOYMENT__: unknown }).__E2E_DEPLOYMENT__ = deps), deployment)
     await installTestWallet(page, wallet)
     await page.goto(`${appUrl}${path}`)
     return { page, requests }

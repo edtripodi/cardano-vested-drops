@@ -1,6 +1,7 @@
 import type { BrowserWallet, NetworkInput, UTxO } from '@meshsdk/core'
 import type { Api } from '../../shared/api/client'
 import { chainProvider } from '../../shared/chain/provider'
+import { isKnownDeployment, PREPROD_DEPLOYMENT, type Deployment } from '../../shared/deployment'
 import { classify } from '../claim/classify'
 import { awaitOnChain } from '../claim/confirm'
 import { ClaimError } from '../claim/errors'
@@ -20,6 +21,8 @@ export type MeshSponsorOptions = {
   chainUrl: string
   wallet: () => BrowserWallet | null
   network?: NetworkInput
+  /** The scripts a campaign may be built for; the default is the preprod deployment. */
+  deployment?: Deployment
   sleep?: (ms: number) => Promise<void>
 }
 
@@ -33,7 +36,7 @@ const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(reso
  * token and the wallet as sponsor and only recipient, and hand the leaves to the relayer. Mesh and the
  * contract bindings load on the first run, not with the page.
  */
-export function createMeshSponsorEngine({ api, chainUrl, wallet: getWallet, network = 'preprod', sleep = realSleep }: MeshSponsorOptions): SponsorEngine {
+export function createMeshSponsorEngine({ api, chainUrl, wallet: getWallet, network = 'preprod', deployment: known = PREPROD_DEPLOYMENT, sleep = realSleep }: MeshSponsorOptions): SponsorEngine {
   return {
     async advance(start, report) {
       try {
@@ -41,6 +44,7 @@ export function createMeshSponsorEngine({ api, chainUrl, wallet: getWallet, netw
         if (!wallet) throw new ClaimError('unknown')
         if ((await wallet.getNetworkId()) !== 0) throw new ClaimError('wrong-network')
         const [mesh, offChain, deployment] = await Promise.all([import('@meshsdk/core'), import('cardano-vested-drops-off-chain'), api.deployment()])
+        if (!isKnownDeployment(deployment.deps, known)) throw new ClaimError('invalid-plan')
         const provider = chainProvider(mesh, { chain: (await api.health()).chain, chainUrl })
         const seen = (txHash: string) => async () => (await provider.fetchUTxOs(txHash)).length > 0
         const send = async (report: Report, step: 'mint' | 'create', built: Sendable) => {
