@@ -98,7 +98,7 @@ Read from the Settings UTxO's `current` value, which the library keeps as opaque
 | **Outputs** | Exactly one **campaign output** carries the NFT: at the campaign script address with no stake credential, an inline `CampaignDatum`, no reference script, and a value covering every `allocated` total, plus `leaves × reserve` lovelace, plus `MIN_CAMPAIGN_LOVELACE` (5 ada, see §10). One **creation fee output** (§5). |
 | **Reference inputs** | The Settings UTxO. |
 | **Authorization** | `authority`. |
-| **Constraints** | The datum is well-formed (§3.2): `root` is 32 bytes, `duration`, `grace`, `max_range_width`, `leaves` and `max_claims_per_tx` are positive, `reserve >= 0`, `allocated` is a valid non-empty bundle of at most 8 entries; `claim_deadline` is later than the upper bound of the creating transaction's validity range, which must be finite; the thread token is minted in quantity exactly one. |
+| **Constraints** | The datum is well-formed (§3.2): `root` is 32 bytes, `duration`, `grace`, `max_range_width`, `leaves` and `max_claims_per_tx` are positive, `reserve >= MIN_RESERVE`, `allocated` is a valid non-empty bundle of at most `MAX_CAMPAIGN_ASSETS` (4) entries; `claim_deadline` is later than the upper bound of the creating transaction's validity range, which must be finite; the thread token is minted in quantity exactly one. |
 
 The validator cannot check that `allocated` equals the sum of the leaves: only the root is on-chain. See §7.
 

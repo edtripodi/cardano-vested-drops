@@ -302,13 +302,13 @@ export class Relayer {
     }
     const credentials = beneficiaries.map(parseCredential);
     const file = this.campaignFile(policyId);
+    // The registry knows the leaves: whoever is not in it costs no read of the chain.
+    if (credentials.some((c) => !file.leaves.some((l) => credentialId(l.beneficiary) === credentialId(c)))) throw new ApiError("ALLOCATION_NOT_FOUND");
     const core = await this.inQueue(file, 0, async (state) => {
       const status = statusOf(state, this.now());
       if (status === "swept" || status === "closed") throw new ApiError("CAMPAIGN_NOT_OPEN");
       if (state.kind === "out-of-sync" || state.utxo === null) throw new ApiError("TREE_OUT_OF_SYNC");
       if (credentials.length > state.datum.maxClaimsPerTx) throw new ApiError("BAD_REQUEST");
-      const leaves = credentials.map((c) => file.leaves.find((l) => credentialId(l.beneficiary) === credentialId(c)));
-      if (leaves.some((l) => l === undefined)) throw new ApiError("ALLOCATION_NOT_FOUND");
       if (credentials.some((c) => state.claimed.has(credentialId(c)))) throw new ApiError("ALLOCATION_ALREADY_CLAIMED");
       const { items, nextRoot } = await state.tree.planClaims(credentials);
       return {

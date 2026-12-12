@@ -289,6 +289,11 @@ describe("claim plan", () => {
       await fails(relayer.claimPlan(file.policyId, [idB, idA]), "ALLOCATION_ALREADY_CLAIMED");
     });
 
+    it("answers a beneficiary the campaign does not list without reading the chain", async () => {
+      sim.failing = true;
+      await fails(relayer.claimPlan(file.policyId, [idA, "key:" + "99".repeat(28)]), "ALLOCATION_NOT_FOUND");
+    });
+
     it("UPSTREAM_UNAVAILABLE when the provider fails", async () => {
       sim.failing = true;
       await fails(relayer.claimPlan(file.policyId, [idA]), "UPSTREAM_UNAVAILABLE");
