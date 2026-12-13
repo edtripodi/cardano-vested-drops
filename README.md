@@ -110,6 +110,7 @@ Demo campaign: two allocations, claim deadline 2027-01-10 22:57 UTC. Settings la
 
 ## Learn more
 
+- [Pitch](pitch/vested-drops-pitch.pdf) (PDF): who pays, how it earns and why now.
 - [`spec/vested-drops.md`](spec/vested-drops.md): protocol, threat model, invariants and costs.
 - [`spec/api.md`](spec/api.md): relayer API.
 - [`guides/technical.md`](guides/technical.md): layout, security reviews, measured budget, relayer, accessibility.
